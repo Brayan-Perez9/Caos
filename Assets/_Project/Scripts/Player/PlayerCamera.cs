@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Caos.Dungeon;
 
 namespace Caos.Player
 {
@@ -115,6 +116,9 @@ namespace Caos.Player
         {
             var mouse = Mouse.current;
             if (mouse == null) return;
+
+            // La rueda sobre el minimapa ajusta su zoom, no la distancia del jugador.
+            if (DungeonMiniMapCamera.IsPointerOverPanel(mouse.position.ReadValue())) return;
 
             float scroll = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(scroll) < 0.01f) return;

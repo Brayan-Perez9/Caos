@@ -16,6 +16,12 @@ namespace Caos.Dungeon
         const int TextureWidth = 640;
         const int TextureHeight = 360;
         const int UiLayer = 5;
+        const float MinZoom = 0.35f;
+        const float MaxZoom = 2.2f;
+
+        static Rect _panelRect;
+        static bool _hasPanelRect;
+        static bool _panelLogged;
 
         DungeonDirector _director;
         Camera _camera;
@@ -24,16 +30,62 @@ namespace Caos.Dungeon
         bool _logged;
         Vector3 _lastLoggedPosition;
         float _lastMoveLog;
+        float _zoom = 1f;
+        float _wheelDelta;
 
         public Texture Texture => _texture;
         public bool WholeDungeon => _wholeDungeon;
         public string ModeLabel => _wholeDungeon ? "TODO" : "SALA";
+        public int ZoomPercent => Mathf.RoundToInt(_zoom * 100f);
 
         /// <summary>Alterna entre vista de sala y vista completa de la mazmorra.</summary>
         public void ToggleZoom()
         {
             _wholeDungeon = !_wholeDungeon;
-            Debug.Log($"[Caos] Zoom del mapa real: {ModeLabel}");
+            Debug.Log($"[Caos] Zoom del mapa real: {ModeLabel} {ZoomPercent}%");
+        }
+
+        /// <summary>Acerca el mapa un paso (botón + o rueda hacia delante).</summary>
+        public void ZoomIn() => ChangeZoom(-0.18f, "+");
+
+        /// <summary>Aleja el mapa un paso (botón - o rueda hacia atrás).</summary>
+        public void ZoomOut() => ChangeZoom(0.18f, "-");
+
+        void ChangeZoom(float delta, string source)
+        {
+            float previous = _zoom;
+            _zoom = Mathf.Clamp(_zoom + delta, MinZoom, MaxZoom);
+            if (Mathf.Abs(previous - _zoom) < 0.001f) return;
+            Debug.Log($"[Caos] Zoom del mapa real ({source}): {ModeLabel} {ZoomPercent}%");
+        }
+
+        /// <summary>El HUD publica el rect del panel para detectar la rueda sobre él.</summary>
+        public static void SetPanelRect(Rect rect)
+        {
+            _panelRect = rect;
+            _hasPanelRect = rect.width > 0f && rect.height > 0f;
+            if (!_panelLogged)
+            {
+                Debug.Log("[Caos] Mapa real: rueda sobre el panel o botones +/- ajustan el zoom.");
+                _panelLogged = true;
+            }
+        }
+
+        public static void ClearPanelRect()
+        {
+            _hasPanelRect = false;
+            _panelRect = default;
+        }
+
+        /// <summary>
+        /// Comprueba la posición de Input System (origen abajo-izquierda) contra
+        /// el panel publicado por el HUD (origen arriba-izquierda).
+        /// </summary>
+        public static bool IsPointerOverPanel(Vector2 inputPosition)
+        {
+            if (!_hasPanelRect || Screen.height <= 0) return false;
+            var guiPoint = new Vector2(inputPosition.x, Screen.height - inputPosition.y);
+            return _panelRect.Contains(guiPoint);
         }
 
         /// <summary>Crea (o reutiliza) la minicámara ligada al director.</summary>
@@ -84,7 +136,7 @@ namespace Caos.Dungeon
             _camera.depth = -10f;
 
             Debug.Log($"[Caos] Minicamara real de mazmorra: {TextureWidth}x{TextureHeight}, " +
-                $"M alterna zoom SALA/TODO.");
+                "M alterna SALA/TODO, rueda y +/- ajustan el zoom.");
         }
 
         void Update()
@@ -93,6 +145,23 @@ namespace Caos.Dungeon
 
             if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame)
                 ToggleZoom();
+
+            var mouse = Mouse.current;
+            if (mouse != null && IsPointerOverPanel(mouse.position.ReadValue()))
+            {
+                // Input System entrega la rueda en unidades pequeñas; acumular
+                // evita pasos diminutos y da un salto por cada giro del ratón.
+                _wheelDelta += mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(_wheelDelta) >= 0.5f)
+                {
+                    ChangeZoom(_wheelDelta > 0f ? -0.18f : 0.18f, "rueda");
+                    _wheelDelta = 0f;
+                }
+            }
+            else
+            {
+                _wheelDelta = 0f;
+            }
 
             UpdateCamera();
         }
@@ -133,6 +202,8 @@ namespace Caos.Dungeon
                 size = Mathf.Max(18f, room.Radius + 6f);
             }
 
+            size = Mathf.Clamp(size * _zoom, 8f, 260f);
+
             float positionBlend = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
             float sizeBlend = 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime);
             _camera.transform.position = Vector3.Lerp(_camera.transform.position, target, positionBlend);
@@ -158,6 +229,7 @@ namespace Caos.Dungeon
 
         void OnDestroy()
         {
+            ClearPanelRect();
             if (_texture == null) return;
             _texture.Release();
             Destroy(_texture);

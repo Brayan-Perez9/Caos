@@ -42,6 +42,8 @@ namespace Caos.Dungeon
             }
         }
 
+        void OnDestroy() => DungeonMiniMapCamera.ClearPanelRect();
+
         void OnGUI()
         {
             if (_director == null || _director.State == null || _director.Bridge == null) return;
@@ -206,22 +208,37 @@ namespace Caos.Dungeon
 
             var panel = new Rect(Screen.width - S(330f, scale), S(18f, scale),
                 S(310f, scale), S(MiniMapHeight, scale));
+            DungeonMiniMapCamera.SetPanelRect(panel);
             DrawPanel(panel, DungeonPalette.UiPanel);
 
             float x = panel.x + S(12f, scale);
             float width = panel.width - S(24f, scale);
             int current = Mathf.Clamp(_director.CurrentRoomNumber, 1, count);
 
-            GUI.Label(new Rect(x, panel.y + S(7f, scale),
-                    width - S(104f, scale), S(20f, scale)),
-                "MAPA REAL · M ZOOM", _smallStyle);
+            float controlY = panel.y + S(5f, scale);
+            float controlH = S(24f, scale);
+            float smallW = S(32f, scale);
+            float modeW = S(72f, scale);
+            float gap = S(6f, scale);
+            var plusRect = new Rect(panel.xMax - S(12f, scale) - smallW,
+                controlY, smallW, controlH);
+            var minusRect = new Rect(plusRect.x - gap - smallW,
+                controlY, smallW, controlH);
+            var modeRect = new Rect(minusRect.x - gap - modeW,
+                controlY, modeW, controlH);
 
-            if (_miniMapCamera != null &&
-                GUI.Button(new Rect(panel.xMax - S(110f, scale),
-                    panel.y + S(5f, scale), S(100f, scale), S(24f, scale)),
-                    _miniMapCamera.ModeLabel, _smallStyle))
+            GUI.Label(new Rect(x, panel.y + S(7f, scale),
+                    Mathf.Max(S(60f, scale), modeRect.x - x - S(6f, scale)), S(20f, scale)),
+                "MAPA REAL · RUEDA", _smallStyle);
+
+            if (_miniMapCamera != null)
             {
-                _miniMapCamera.ToggleZoom();
+                if (GUI.Button(modeRect, _miniMapCamera.ModeLabel, _smallStyle))
+                    _miniMapCamera.ToggleZoom();
+                if (GUI.Button(minusRect, "-", _smallStyle))
+                    _miniMapCamera.ZoomOut();
+                if (GUI.Button(plusRect, "+", _smallStyle))
+                    _miniMapCamera.ZoomIn();
             }
 
             var view = new Rect(x, panel.y + S(30f, scale), width,
@@ -241,7 +258,9 @@ namespace Caos.Dungeon
 
             GUI.Label(new Rect(x, panel.yMax - S(22f, scale), width, S(18f, scale)),
                 $"SALA {current}/{count} · {DungeonWorld.ZoneLabel(current - 1, count)}" +
-                (DungeonWorld.IsCave(current - 1, count) ? " · CUEVA" : ""), _smallStyle);
+                (DungeonWorld.IsCave(current - 1, count) ? " · CUEVA" : "") +
+                (_miniMapCamera != null ? $" · ZOOM {_miniMapCamera.ZoomPercent}%" : ""),
+                _smallStyle);
         }
 
         void DrawRoute(float scale)
