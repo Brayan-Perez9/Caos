@@ -252,6 +252,9 @@ namespace Caos.Dungeon
                 center + Vector3.up * (WallHeight + 0.35f),
                 new Vector3(radius * 2f, 0.7f, radius * 2f),
                 DungeonPalette.CaveCeiling, parent, false);
+            // La cámara cenital del minimapa excluye esta capa para ver el
+            // interior de la cueva; la cámara del jugador sigue renderizándola.
+            ceiling.layer = DungeonMiniMapCamera.CeilingLayer;
             // No proyecta sombra: así el tramo inferior sigue iluminado y se ve
             // a través del techo sin añadir colliders ni assets externos.
             Renderer ceilingRenderer = ceiling.GetComponent<Renderer>();
