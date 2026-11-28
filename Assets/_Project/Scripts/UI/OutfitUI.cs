@@ -30,6 +30,9 @@ namespace Caos.UI
         static GUIStyle _hintStyle;
         static GUIStyle _shopNameStyle;
         static GUIStyle _shopBodyStyle;
+        static GUIStyle _shopBigNameStyle;
+        static GUIStyle _shopBigBodyStyle;
+        static GUIStyle _shopBigButtonStyle;
         static string _shopMessage = "";
         static float _shopMessageUntil;
         static bool _lobbyShopLogged;
@@ -244,6 +247,28 @@ namespace Caos.UI
                 clipping = TextClipping.Clip,
             };
             _shopBodyStyle.normal.textColor = new Color(1f, 1f, 1f, 0.72f);
+            _shopBigNameStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 26,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip,
+            };
+            _shopBigNameStyle.normal.textColor = new Color32(255, 214, 96, 255);
+            _shopBigBodyStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 18,
+                alignment = TextAnchor.UpperLeft,
+                wordWrap = true,
+                clipping = TextClipping.Clip,
+            };
+            _shopBigBodyStyle.normal.textColor = new Color(1f, 1f, 1f, 0.78f);
+            _shopBigButtonStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = 20,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+            };
         }
 
         static void DrawShop(Rect area, CharacterCustomization character)
@@ -310,6 +335,70 @@ namespace Caos.UI
                 GUI.color = new Color(1f, 0.86f, 0.5f, 1f);
                 GUI.Label(new Rect(area.x, area.y + area.height - 20f, area.width, 20f),
                     _shopMessage, _hintStyle);
+                GUI.color = before;
+            }
+        }
+
+        /// <summary>
+        /// Tienda a pantalla completa del módulo Shop. Reutiliza el catálogo y
+        /// la compra del perfil; solo cambia el tamaño de las tarjetas.
+        /// </summary>
+        public static void DrawShopStandalone(Rect area, CharacterCustomization character)
+        {
+            EnsureStyles();
+
+            GUI.Label(new Rect(area.x, area.y, area.width, 36f),
+                $"MONEDAS: {CaosProfile.Coins}", _shopBigNameStyle);
+            GUI.Label(new Rect(area.x, area.y + 36f, area.width, 26f),
+                "Gana monedas limpiando la mazmorra", _shopBigBodyStyle);
+
+            CaosSkinDefinition[] skins = CaosSkinCatalog.Skins;
+            const float gap = 10f;
+            const int columns = 2;
+            int rows = Mathf.CeilToInt(skins.Length / (float)columns);
+            float gridTop = area.y + 72f;
+            float cellWidth = (area.width - gap) / columns;
+            float cellHeight = Mathf.Max(116f,
+                (area.height - 112f - gap * (rows - 1)) / rows);
+
+            for (int i = 0; i < skins.Length; i++)
+            {
+                CaosSkinDefinition skin = skins[i];
+                var card = new Rect(area.x + (i % columns) * (cellWidth + gap),
+                    gridTop + (i / columns) * (cellHeight + gap), cellWidth, cellHeight);
+
+                Color before = GUI.color;
+                GUI.color = new Color(0.05f, 0.07f, 0.13f, 0.88f);
+                GUI.DrawTexture(card, Texture2D.whiteTexture);
+                GUI.color = before;
+                CaosShellUI.DrawOutline(card, CaosShellUI.Gold, 2f);
+
+                GUI.Label(new Rect(card.x + 14f, card.y + 10f, card.width - 28f, 30f),
+                    skin.title, _shopBigNameStyle);
+                GUI.Label(new Rect(card.x + 14f, card.y + 42f, card.width - 28f,
+                        card.height - 84f),
+                    $"{skin.description} · {skin.price} monedas", _shopBigBodyStyle);
+
+                bool owned = CaosProfile.Owns(skin.id);
+                bool selected = string.Equals(CaosProfile.EquippedSkinId, skin.id,
+                    StringComparison.OrdinalIgnoreCase);
+                string action = selected ? "EQUIPADO" : owned ? "USAR" : "COMPRAR";
+
+                GUI.enabled = !selected;
+                if (GUI.Button(new Rect(card.x + 14f, card.y + card.height - 42f,
+                        card.width - 28f, 32f), action, _shopBigButtonStyle))
+                {
+                    BuyOrEquip(skin, character);
+                }
+                GUI.enabled = true;
+            }
+
+            if (Time.realtimeSinceStartup < _shopMessageUntil)
+            {
+                Color before = GUI.color;
+                GUI.color = new Color(1f, 0.86f, 0.5f, 1f);
+                GUI.Label(new Rect(area.x, area.y + area.height - 28f, area.width, 28f),
+                    _shopMessage, _shopBigBodyStyle);
                 GUI.color = before;
             }
         }

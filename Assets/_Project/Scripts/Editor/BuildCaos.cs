@@ -150,6 +150,7 @@ namespace Caos.EditorTools
             LoadingSceneBuilder.CreateLoadingSceneInternal();
             FrontendLobbySceneBuilder.CreateFrontendLobbySceneInternal();
             CustomizeSceneBuilder.CreateCustomizeSceneInternal();
+            ShopSceneBuilder.CreateShopSceneInternal();
         }
 
         static void ConfigureScenes()
@@ -161,6 +162,7 @@ namespace Caos.EditorTools
                 new EditorBuildSettingsScene(LoadingSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(FrontendLobbySceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(CustomizeSceneBuilder.ScenePath, true),
+                new EditorBuildSettingsScene(ShopSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(LobbySceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ChaosExpressBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ArenaSceneBuilder.ScenePath, true),

@@ -18,6 +18,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Customize.unity
     guid: 26357000fe3b95542bc30bf1ceece6a7
   - enabled: 1
+    path: Assets/_Project/Scenes/Shop.unity
+    guid: 068efa54391946a46a318a2baecc5c64
+  - enabled: 1
     path: Assets/_Project/Scenes/Lobby.unity
     guid: 17a9c7ffced6ccf4b83c4e0d585d4938
   - enabled: 1

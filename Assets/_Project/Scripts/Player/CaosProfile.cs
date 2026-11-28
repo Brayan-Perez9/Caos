@@ -12,11 +12,13 @@ namespace Caos.Player
     /// </summary>
     public static class CaosProfile
     {
-        const int Version = 1;
+        const int Version = 2;
         const string VersionKey = "Caos.Profile.Version";
         const string CoinsKey = "Caos.Profile.Coins";
         const string OwnedKey = "Caos.Profile.OwnedSkins";
         const string EquippedKey = "Caos.Profile.EquippedSkin";
+        const string WelcomeKey = "Caos.Profile.WelcomeCoins";
+        const int WelcomeCoins = 200;
 
         static bool _loaded;
         static int _coins;
@@ -58,6 +60,16 @@ namespace Caos.Player
             _equipped = PlayerPrefs.GetString(EquippedKey, string.Empty);
             if (!string.IsNullOrEmpty(_equipped) && !Owned.Contains(_equipped))
                 _equipped = string.Empty;
+
+            // Saldo inicial de una sola vez: la tienda se puede usar desde el
+            // primer arranque, y la mazmorra sigue sumando monedas después.
+            if (PlayerPrefs.GetInt(WelcomeKey, 0) == 0)
+            {
+                PlayerPrefs.SetInt(WelcomeKey, 1);
+                _coins = Mathf.Max(0, _coins + WelcomeCoins);
+                Save();
+                Debug.Log($"[Caos] Perfil: +{WelcomeCoins} monedas de bienvenida, banco={_coins}");
+            }
         }
 
         static void Save()

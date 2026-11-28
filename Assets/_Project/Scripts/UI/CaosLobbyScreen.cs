@@ -15,6 +15,13 @@ namespace Caos.UI
     [DefaultExecutionOrder(-500)]
     public class CaosLobbyScreen : MonoBehaviour
     {
+        const int OptionDungeon = 0;
+        const int OptionArena = 1;
+        const int OptionCustomize = 2;
+        const int OptionShop = 3;
+        const int OptionMultiplayer = 4;
+        const int OptionCount = 5;
+
         int _focus;
         float _scale = 1f;
         float _offsetX;
@@ -101,7 +108,7 @@ namespace Caos.UI
                     gamepad.dpad.down.wasPressedThisFrame) move++;
             }
 
-            if (move != 0) _focus = (_focus + move + 4) % 4;
+            if (move != 0) _focus = (_focus + move + OptionCount) % OptionCount;
 
             bool confirm = (keyboard != null &&
                 (keyboard.enterKey.wasPressedThisFrame ||
@@ -118,6 +125,8 @@ namespace Caos.UI
                     OutfitUI.BuyLobbySkin(1, _previewCustomization);
                 if (keyboard.digit3Key.wasPressedThisFrame)
                     OutfitUI.BuyLobbySkin(2, _previewCustomization);
+                if (keyboard.tKey.wasPressedThisFrame)
+                    Activate(OptionShop);
                 if (keyboard.zKey.wasPressedThisFrame)
                     SelectWeapon(ArenaWeaponKind.Espada);
                 if (keyboard.xKey.wasPressedThisFrame)
@@ -126,6 +135,8 @@ namespace Caos.UI
 
             if (gamepad != null)
             {
+                if (gamepad.buttonNorth.wasPressedThisFrame)
+                    Activate(OptionShop);
                 if (gamepad.leftShoulder.wasPressedThisFrame)
                     SelectWeapon(ArenaWeaponKind.Espada);
                 if (gamepad.rightShoulder.wasPressedThisFrame)
@@ -153,17 +164,21 @@ namespace Caos.UI
 
             switch (option)
             {
-                case 0:
+                case OptionDungeon:
                     Go("Dungeon", "Preparando la mazmorra...", "Generando el caos...",
                         CaosFrontendArt.Slot.Dungeon);
                     break;
-                case 1:
+                case OptionArena:
                     Go("ArenaCaos", "Preparando las arenas...", "Calentando a los campeones...",
                         CaosFrontendArt.Slot.Arena);
                     break;
-                case 2:
+                case OptionCustomize:
                     Go(CaosShell.CustomizeScene, "Preparando la personalización...",
                         "Abriendo a tu campeón...", CaosFrontendArt.Slot.Customization);
+                    break;
+                case OptionShop:
+                    Go(CaosShell.ShopScene, "Preparando la tienda...",
+                        "Abriendo el mercadillo del caos...", CaosFrontendArt.Slot.Customization);
                     break;
                 default:
                     Go(CaosShell.MultiplayerScene, "Conectando con la sala...",
@@ -218,26 +233,37 @@ namespace Caos.UI
                     Event.current != null ? Event.current.mousePosition : Vector2.zero,
                     _scale, _offsetX, _offsetY);
 
-                DrawCard(0, new Rect(980f, 224f, 880f, 150f),
+                DrawCard(OptionDungeon, new Rect(980f, 224f, 880f, 150f),
                     CaosFrontendArt.Get(CaosFrontendArt.Slot.Dungeon), CaosShellUI.Violet,
                     "MODO 01", "MAZMORRA",
                     "Salas conectadas, recompensas y un guardián distinto en cada partida.",
                     mouse, styles);
-                DrawCard(1, new Rect(980f, 386f, 880f, 150f),
+                DrawCard(OptionArena, new Rect(980f, 386f, 880f, 150f),
                     CaosFrontendArt.Get(CaosFrontendArt.Slot.Arena), CaosShellUI.Coral,
                     "MODO 02", "ARENAS",
                     "Oleadas, jefes y caos directo con la arena que ya conoces.",
                     mouse, styles);
 
-                // Apartado propio, encima del botón de personalizar y fuera del
-                // retrato del campeón: no tapa al personaje.
+                // Apartado de tienda: compras rápidas a la izquierda y botón
+                // TIENDA a la derecha para entrar en el módulo completo.
                 var shopPanel = new Rect(980f, 548f, 880f, 118f);
                 CaosShellUI.DrawRect(shopPanel, new Color(0.02f, 0.04f, 0.09f, 0.9f));
                 CaosShellUI.DrawOutline(shopPanel, CaosShellUI.Cyan, 3f);
                 OutfitUI.DrawLobbyShop(
                     new Rect(shopPanel.x + 12f, shopPanel.y + 8f,
-                        shopPanel.width - 24f, shopPanel.height - 16f),
+                        600f, shopPanel.height - 16f),
                     _previewCustomization);
+
+                var shopButton = new Rect(shopPanel.x + shopPanel.width - 244f,
+                    shopPanel.y + 30f, 232f, 58f);
+                if (shopButton.Contains(mouse)) _focus = OptionShop;
+                if (GUI.Button(shopButton, "Tienda", styles.Button))
+                    Activate(OptionShop);
+                if (_focus == OptionShop)
+                    CaosShellUI.DrawOutline(shopButton, CaosShellUI.Gold, 4f);
+                GUI.Label(new Rect(shopButton.x, shopButton.y + 62f,
+                        shopButton.width, 22f),
+                    "T o Y · módulo completo", styles.Kicker);
 
                 // Arma inicial: se elige aquí y se ve en la mano del retrato.
                 var weaponPanel = new Rect(28f, 838f, 500f, 122f);
@@ -256,17 +282,21 @@ namespace Caos.UI
                 GUI.Label(new Rect(weaponPanel.x + 14f, weaponPanel.y + 96f, 470f, 22f),
                     "Z / X o clic · se mantiene al entrar", styles.Hint);
 
-                DrawCard(2, new Rect(980f, 678f, 880f, 150f),
+                DrawCard(OptionCustomize, new Rect(980f, 678f, 880f, 150f),
                     CaosFrontendArt.Get(CaosFrontendArt.Slot.Customization), CaosShellUI.Cyan,
                     "Tu campeón", "PERSONALIZAR PERSONAJE",
                     "Ajusta color y ropa, o usa las skins compradas en la tienda.",
                     mouse, styles);
 
-                if (GUI.Button(new Rect(830f, 856f, 340f, 54f),
-                        "SALA MULTIJUGADOR", styles.Button)) Activate(3);
+                var multiplayerButton = new Rect(830f, 856f, 340f, 54f);
+                if (multiplayerButton.Contains(mouse)) _focus = OptionMultiplayer;
+                if (GUI.Button(multiplayerButton, "SALA MULTIJUGADOR", styles.Button))
+                    Activate(OptionMultiplayer);
+                if (_focus == OptionMultiplayer)
+                    CaosShellUI.DrawOutline(multiplayerButton, CaosShellUI.Coral, 4f);
 
                 GUI.Label(new Rect(832f, 930f, 940f, 30f),
-                    "Flechas/WASD + ENTER · 1/2/3 o clic: tienda · Ratón: clic · Mando: cruceta + A",
+                    "Flechas/WASD + ENTER · T/Y: tienda · 1/2/3: compra rápida · Mando: cruceta + A/Y",
                     styles.Kicker);
 
                 GUI.Label(new Rect(40f, 960f, 420f, 40f), "TU CAMPEÓN", styles.Kicker);
