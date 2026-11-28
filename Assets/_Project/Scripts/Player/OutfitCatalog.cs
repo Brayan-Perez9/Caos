@@ -8,7 +8,7 @@ namespace Caos.Player
     {
         public static readonly string[] Hats =
         {
-            "Sin gorro",
+            "Casco de aviador",
             "Gorro de fiesta",
             "Sombrero de copa",
             "Corona",
@@ -18,11 +18,12 @@ namespace Caos.Player
             "Sombrero de pizza",
             "Helado",
             "Banana",
+            "Sin gorro",
         };
 
         public static readonly string[] Shirts =
         {
-            "Camiseta",
+            "Sin camisa",
             "Rayas",
             "Traje",
             "Chaqueta",
@@ -32,7 +33,7 @@ namespace Caos.Player
 
         public static readonly string[] Pants =
         {
-            "Pantalón",
+            "Sin pantalón",
             "Shorts",
             "Falda",
             "Rayas",

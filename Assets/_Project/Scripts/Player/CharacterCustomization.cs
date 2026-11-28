@@ -72,6 +72,9 @@ namespace Caos.Player
         readonly List<Material> _outfitMaterials = new List<Material>();
         readonly List<Material> _fleshMaterials = new List<Material>();
         readonly List<Material> _accentMaterials = new List<Material>();
+        readonly List<Material> _furMaterials = new List<Material>();
+        readonly List<Material> _bellyMaterials = new List<Material>();
+        readonly List<GameObject> _bodyDecals = new List<GameObject>();
         readonly List<Mesh> _outfitMeshes = new List<Mesh>();
         int _hatIndex;
         int _shirtIndex;
@@ -252,13 +255,16 @@ namespace Caos.Player
         }
 
         /// <summary>
-        /// Cuerpo estándar: pelaje blanco de panda. Los trajes y atuendos se
-        /// montan encima de este cuerpo; ninguno cambia la especie base.
+        /// Cuerpo estándar: pelaje oscuro y panza clara, como el personaje de
+        /// referencia. Los disfraces de panda y mono conservan su blanco.
         /// </summary>
-        Color EffectiveBodyColor => White;
+        Color EffectiveBodyColor => _costumeIndex == 0 ? StandardFur : White;
 
-        /// <summary>Orejas, extremidades y almohadillas: negro de panda.</summary>
-        Color EffectiveLimbColor => Dark;
+        /// <summary>Extremidades: gris oscuro en el estándar, negro en el panda.</summary>
+        Color EffectiveLimbColor => _costumeIndex == 0 ? StandardFur : Dark;
+
+        /// <summary>Almohadillas y dedos: un gris un poco más claro.</summary>
+        Color EffectivePawColor => _costumeIndex == 0 ? StandardPaw : EffectiveLimbColor;
 
         int EffectiveBuild => _costumeIndex == 0 ? _buildIndex : 0;
 
@@ -909,10 +915,12 @@ namespace Caos.Player
 
         void ApplyColor()
         {
-            // El blanco y el negro son fijos: el color elegido por el jugador
-            // queda en los interiores de las orejas (accent).
+            // El pelaje y la panza son fijos; el color elegido por el jugador
+            // queda en detalles como el emblema del casco (accent).
             ApplyColorTo(_bodyMaterials, EffectiveBodyColor);
-            ApplyColorTo(_fleshMaterials, Dark);
+            ApplyColorTo(_furMaterials, StandardFur);
+            ApplyColorTo(_bellyMaterials, StandardBelly);
+            ApplyColorTo(_fleshMaterials, EffectiveLimbColor);
             ApplyColorTo(_accentMaterials, playerColor);
         }
 
@@ -959,6 +967,20 @@ namespace Caos.Player
         /// </summary>
         void ApplyBodyShape()
         {
+            if (_costumeIndex == 0)
+            {
+                ApplyStandardBodyShape();
+                return;
+            }
+
+            SetHeadVisible(true);
+
+            // Restaura el material original del torso al volver de un disfraz.
+            var bodyRenderer = _bodyTransform != null
+                ? _bodyTransform.GetComponent<MeshRenderer>() : null;
+            if (bodyRenderer != null && _bodyMaterials != null && _bodyMaterials.Length > 0)
+                bodyRenderer.sharedMaterial = _bodyMaterials[0];
+
             // Todas las complexiones son variaciones del mismo panda redondo:
             // incluso "Flaco" conserva el hocico, las orejas y la panza.
             switch (EffectiveBuild)
@@ -1016,7 +1038,7 @@ namespace Caos.Player
                     var mesh = BuildTorsoMesh(0.72f, 1.8f, 0f);
                     filter.sharedMesh = mesh;
 
-                    if (_bodyMesh != null && _bodyMesh != mesh) Destroy(_bodyMesh);
+                    if (_bodyMesh != null && _bodyMesh != mesh) DestroyOutfitObject(_bodyMesh);
                     _bodyMesh = mesh;
                     RegisterTorsoMesh(mesh);
                 }
@@ -1067,9 +1089,343 @@ namespace Caos.Player
             }
         }
 
+        /// <summary>
+        /// Cuerpo estándar: una sola malla continua de pies a cabeza, con la
+        /// panza y el hocico claros como parches que siguen la superficie.
+        /// Nada de esferas sueltas: el volumen es uniforme y pachoncito.
+        /// </summary>
+        void ApplyStandardBodyShape()
+        {
+            switch (EffectiveBuild)
+            {
+                case 1: // Flaco
+                    _bodyWidth = 1.02f;
+                    _bellyBulge = 0.34f;
+                    break;
+                case 2: // Gordo
+                    _bodyWidth = 1.38f;
+                    _bellyBulge = 0.86f;
+                    break;
+                case 3: // Gordísimo
+                    _bodyWidth = 1.54f;
+                    _bellyBulge = 1f;
+                    break;
+                default: // Pachoncito estándar
+                    _bodyWidth = 1.22f;
+                    _bellyBulge = 0.62f;
+                    break;
+            }
+
+            _headScale = 1f;
+            _legScale = 0.82f + 0.18f * _bodyWidth;
+            _legSpread = 0.19f * _legScale;
+
+            if (_bodyTransform != null)
+            {
+                _bodyTransform.localPosition = Vector3.zero;
+                _bodyTransform.localScale = Vector3.one;
+
+                var filter = _bodyTransform.GetComponent<MeshFilter>();
+                if (filter != null)
+                {
+                    var mesh = BuildStandardBodyMesh();
+                    filter.sharedMesh = mesh;
+                    if (_bodyMesh != null && _bodyMesh != mesh) DestroyOutfitObject(_bodyMesh);
+                    _bodyMesh = mesh;
+                    RegisterTorsoMesh(mesh);
+                }
+
+                var renderer = _bodyTransform.GetComponent<MeshRenderer>();
+                if (renderer != null)
+                {
+                    var fur = MakeMaterial(StandardFur, 0.08f);
+                    _furMaterials.Add(fur);
+                    renderer.sharedMaterial = fur;
+
+                    var belly = MakeMaterial(StandardBelly, 0.14f);
+                    _bellyMaterials.Add(belly);
+                    BuildBodyDecal("BellyPatch", 0.72f, 0.30f * _bodyWidth, 0.44f, belly);
+                    BuildBodyDecal("MuzzlePatch", 1.66f, 0.21f, 0.12f, belly);
+                }
+            }
+
+            SetHeadVisible(false);
+            if (_headTransform != null)
+            {
+                _headTransform.localScale = _headBaseScale;
+                _headTransform.localPosition = _headBasePosition;
+            }
+        }
+
+        void SetHeadVisible(bool visible)
+        {
+            if (_headTransform == null) return;
+            var renderer = _headTransform.GetComponent<MeshRenderer>();
+            if (renderer != null) renderer.enabled = visible;
+        }
+
+        /// <summary>Malla única del cuerpo: perfil de pera con cabeza integrada.</summary>
+        Mesh BuildStandardBodyMesh()
+        {
+            const int segments = 40;
+            const int rings = 34;
+            const float bottomY = 0.16f;
+            const float topY = 2.16f;
+
+            var vertices = new List<Vector3>((rings + 1) * (segments + 1) + 2);
+            var uvs = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(rings * segments * 6 + segments * 6);
+
+            int bottomCenter = vertices.Count;
+            vertices.Add(new Vector3(0f, bottomY - 0.035f, 0f));
+            uvs.Add(new Vector2(0.5f, 0f));
+
+            for (int ring = 0; ring <= rings; ring++)
+            {
+                float t = ring / (float)rings;
+                float y = Mathf.Lerp(bottomY, topY, t);
+                StandardBodyRing(y, out float rx, out float rz, out float cz);
+
+                for (int segment = 0; segment <= segments; segment++)
+                {
+                    float angle = segment * Mathf.PI * 2f / segments;
+                    vertices.Add(new Vector3(
+                        Mathf.Cos(angle) * rx,
+                        y,
+                        cz + Mathf.Sin(angle) * rz));
+                    uvs.Add(new Vector2(segment / (float)segments, t));
+                }
+            }
+
+            int topCenter = vertices.Count;
+            vertices.Add(new Vector3(0f, topY + 0.015f, 0f));
+            uvs.Add(new Vector2(0.5f, 1f));
+
+            // Tapa inferior (oculta por los pies).
+            for (int segment = 0; segment < segments; segment++)
+            {
+                triangles.Add(bottomCenter);
+                triangles.Add(1 + segment);
+                triangles.Add(1 + segment + 1);
+            }
+
+            for (int ring = 0; ring < rings; ring++)
+            {
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int a = 1 + ring * (segments + 1) + segment;
+                    int b = a + segments + 1;
+
+                    triangles.Add(a);
+                    triangles.Add(b);
+                    triangles.Add(a + 1);
+
+                    triangles.Add(a + 1);
+                    triangles.Add(b);
+                    triangles.Add(b + 1);
+                }
+            }
+
+            // Tapa superior (oculta por el casco).
+            int lastRing = 1 + rings * (segments + 1);
+            for (int segment = 0; segment < segments; segment++)
+            {
+                triangles.Add(topCenter);
+                triangles.Add(lastRing + segment + 1);
+                triangles.Add(lastRing + segment);
+            }
+
+            var mesh = new Mesh { name = "StandardBody" };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            WeldSeamNormals(mesh, rings, segments);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// Los anillos se cierran duplicando el primer vértice. Sin igualar las
+        /// normales de esa costura se ve una línea recta de sombra en el costado.
+        /// </summary>
+        static void WeldSeamNormals(Mesh mesh, int rings, int segments)
+        {
+            var normals = mesh.normals;
+            for (int ring = 0; ring <= rings; ring++)
+            {
+                int first = 1 + ring * (segments + 1);
+                normals[first + segments] = normals[first];
+            }
+            mesh.normals = normals;
+        }
+
+        /// <summary>
+        /// Parche ovalado que se pega a la superficie del cuerpo. La panza y
+        /// el hocico son geometría suave, no esferas flotando por delante.
+        /// </summary>
+        void BuildBodyDecal(string name, float centerY, float radiusX, float radiusY,
+            Material material)
+        {
+            const int segments = 40;
+            const int radialRings = 8;
+            const float lift = 0.012f; // evita que el borde se hunda en el pelaje
+
+            var vertices = new List<Vector3>((radialRings + 1) * (segments + 1));
+            var uvs = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(radialRings * segments * 6);
+
+            vertices.Add(new Vector3(0f, centerY, BodySurfaceZ(centerY, 0f) + lift));
+            uvs.Add(new Vector2(0.5f, 0.5f));
+
+            for (int ring = 1; ring <= radialRings; ring++)
+            {
+                float rr = ring / (float)radialRings;
+                for (int segment = 0; segment <= segments; segment++)
+                {
+                    float angle = segment * Mathf.PI * 2f / segments;
+                    float x = radiusX * rr * Mathf.Cos(angle);
+                    float y = centerY + radiusY * rr * Mathf.Sin(angle);
+                    float z = BodySurfaceZ(y, x) + lift;
+                    vertices.Add(new Vector3(x, y, z));
+                    uvs.Add(new Vector2(
+                        0.5f + 0.5f * rr * Mathf.Cos(angle),
+                        0.5f + 0.5f * rr * Mathf.Sin(angle)));
+                }
+            }
+
+            for (int segment = 0; segment < segments; segment++)
+            {
+                triangles.Add(0);
+                triangles.Add(1 + segment);
+                triangles.Add(1 + segment + 1);
+            }
+
+            for (int ring = 1; ring < radialRings; ring++)
+            {
+                int row = 1 + (ring - 1) * (segments + 1);
+                int nextRow = row + segments + 1;
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int a = row + segment;
+                    int b = nextRow + segment;
+
+                    triangles.Add(a);
+                    triangles.Add(b);
+                    triangles.Add(a + 1);
+
+                    triangles.Add(a + 1);
+                    triangles.Add(b);
+                    triangles.Add(b + 1);
+                }
+            }
+
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            var normals = mesh.normals;
+            for (int ring = 1; ring <= radialRings; ring++)
+            {
+                int first = 1 + (ring - 1) * (segments + 1);
+                normals[first + segments] = normals[first];
+            }
+            mesh.normals = normals;
+            mesh.RecalculateBounds();
+            _outfitMeshes.Add(mesh);
+            RegisterTorsoMesh(mesh);
+
+            var piece = new GameObject(name);
+            piece.transform.SetParent(_bodyTransform, false);
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            piece.AddComponent<MeshRenderer>().sharedMaterial = material;
+            _bodyDecals.Add(piece);
+        }
+
+        float BodySurfaceZ(float y, float x)
+        {
+            StandardBodyRing(y, out float rx, out float rz, out float cz);
+            float nx = Mathf.Clamp(x / Mathf.Max(rx, 0.001f), -0.999f, 0.999f);
+            return cz + rz * Mathf.Sqrt(1f - nx * nx);
+        }
+
+        // Perfil del cuerpo estándar: pera ancha abajo y cabeza grande arriba.
+        static readonly Vector2[] StandardProfile =
+        {
+            new Vector2(0.16f, 0.26f),
+            new Vector2(0.22f, 0.38f),
+            new Vector2(0.30f, 0.47f),
+            new Vector2(0.40f, 0.535f),
+            new Vector2(0.54f, 0.57f),
+            new Vector2(0.72f, 0.58f),
+            new Vector2(0.88f, 0.565f),
+            new Vector2(1.04f, 0.53f),
+            new Vector2(1.18f, 0.49f),
+            new Vector2(1.30f, 0.455f),
+            new Vector2(1.42f, 0.435f),
+            new Vector2(1.54f, 0.44f),
+            new Vector2(1.66f, 0.455f),
+            new Vector2(1.78f, 0.455f),
+            new Vector2(1.90f, 0.435f),
+            new Vector2(2.00f, 0.39f),
+            new Vector2(2.08f, 0.30f),
+            new Vector2(2.13f, 0.17f),
+            new Vector2(2.16f, 0.00f),
+        };
+
+        float StandardBodyRadius(float y)
+        {
+            var p = StandardProfile;
+            if (y <= p[0].x) return p[0].y;
+            if (y >= p[p.Length - 1].x) return 0f;
+
+            int i = 0;
+            while (i < p.Length - 2 && y > p[i + 1].x) i++;
+
+            float t = Mathf.InverseLerp(p[i].x, p[i + 1].x, y);
+            float p0 = p[Mathf.Max(0, i - 1)].y;
+            float p1 = p[i].y;
+            float p2 = p[i + 1].y;
+            float p3 = p[Mathf.Min(p.Length - 1, i + 2)].y;
+            return Mathf.Max(0f, CatmullRom(p0, p1, p2, p3, t));
+        }
+
+        static float CatmullRom(float a, float b, float c, float d, float t)
+        {
+            float t2 = t * t;
+            float t3 = t2 * t;
+            return 0.5f * (2f * b + (-a + c) * t
+                + (2f * a - 5f * b + 4f * c - d) * t2
+                + (-a + 3f * b - 3f * c + d) * t3);
+        }
+
+        float StandardBellyMask(float y)
+        {
+            float lower = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 0.42f, y));
+            float upper = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.08f, 1.34f, y));
+            return lower * upper;
+        }
+
+        void StandardBodyRing(float y, out float radiusX, out float radiusZ, out float centerZ)
+        {
+            float radius = StandardBodyRadius(y) * _bodyWidth;
+            float mask = StandardBellyMask(y);
+            float belly = _bellyBulge * 0.11f * mask;
+            radiusX = radius;
+            radiusZ = radius * 1.04f + belly;
+            centerZ = belly * 0.55f;
+        }
+
         /// <summary>Perfil del torso en una altura dada (y en metros desde los pies).</summary>
         void TorsoRing(float y, out float radiusX, out float radiusZ, out float centerZ)
         {
+            if (_costumeIndex == 0)
+            {
+                StandardBodyRing(y, out radiusX, out radiusZ, out centerZ);
+                return;
+            }
+
             float t = Mathf.Clamp01(y / 1.8f);
             float profile = Mathf.Pow(Mathf.Sin(Mathf.PI * t), 0.35f);
             // Estrechamos los hombros para que el cuello encaje con la cabeza
@@ -1412,20 +1768,27 @@ namespace Caos.Player
 
         void ClearOutfit()
         {
-            if (_outfitRoot != null) Destroy(_outfitRoot.gameObject);
+            if (_outfitRoot != null) DestroyOutfitObject(_outfitRoot.gameObject);
+            foreach (var decal in _bodyDecals)
+            {
+                if (decal != null) DestroyOutfitObject(decal);
+            }
+            _bodyDecals.Clear();
 
             foreach (var material in _outfitMaterials)
             {
-                if (material != null) Destroy(material);
+                if (material != null) DestroyOutfitObject(material);
             }
             foreach (var mesh in _outfitMeshes)
             {
-                if (mesh != null) Destroy(mesh);
+                if (mesh != null) DestroyOutfitObject(mesh);
             }
 
             _outfitMaterials.Clear();
             _fleshMaterials.Clear();
             _accentMaterials.Clear();
+            _furMaterials.Clear();
+            _bellyMaterials.Clear();
             _outfitMeshes.Clear();
             _jiggleParts.Clear();
             _deformMeshes.Clear();
@@ -1451,7 +1814,7 @@ namespace Caos.Player
 
             if (_headMesh != null)
             {
-                Destroy(_headMesh);
+                DestroyOutfitObject(_headMesh);
                 _headMesh = null;
             }
             if (_headBaseMesh != null && _headTransform != null)
@@ -1459,6 +1822,14 @@ namespace Caos.Player
                 var filter = _headTransform.GetComponent<MeshFilter>();
                 if (filter != null) filter.sharedMesh = _headBaseMesh;
             }
+        }
+
+        // En edición no hay frames que procesen Destroy diferido: sin esto, una
+        // vista previa que reconstruye el atuendo deja el casco anterior encima.
+        static void DestroyOutfitObject(UnityEngine.Object obj)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
+            else UnityEngine.Object.DestroyImmediate(obj);
         }
 
         void RegisterTorsoMesh(Mesh mesh)
@@ -1480,9 +1851,10 @@ namespace Caos.Player
             _outfitRoot.SetParent(transform, false);
 
             BuildBodyExtras(); // pies y, si aplica, barriga / papada / mofletes
-            // Orejas siempre; hocico/parches salvo en Pororo, cuya cara de
-            // pingüino tapa la del panda sin cambiar el cuerpo base.
-            BuildPandaBase(_costumeIndex != 2);
+            // El estándar es una sola malla continua; los disfraces de panda,
+            // mono y Pororo conservan orejas y hocico procedurales.
+            if (_costumeIndex != 0)
+                BuildPandaBase(_costumeIndex != 2);
 
             if (_costumeIndex == 0)
             {
@@ -1502,7 +1874,10 @@ namespace Caos.Player
             Debug.Log("[Caos] Outfit ready: pieces=" + _outfitRoot.childCount +
                 " deform=" + _deformMeshes.Count + " jiggle=" + _jiggleParts.Count +
                 " build=" + _buildIndex + " costume=" + _costumeIndex +
-                " bulge=" + _bellyBulge + " panda=1 manos=4dedos puntas=2");
+                " bulge=" + _bellyBulge + " estandar=" + (_costumeIndex == 0 ? 1 : 0) +
+                " panda=" + (_costumeIndex != 0 ? 1 : 0) + " manos=4dedos puntas=2");
+            if (_costumeIndex == 0)
+                Debug.Log("[Caos] Personaje estandar: malla unica pachoncita, panza blanca y casco de aviador");
         }
 
         static Shader _litShader;
@@ -1607,6 +1982,16 @@ namespace Caos.Player
             return cone;
         }
 
+        GameObject MeshPiece(string name, Mesh mesh, Material material)
+        {
+            var piece = new GameObject(name);
+            piece.transform.SetParent(_outfitRoot, false);
+            piece.AddComponent<MeshFilter>().sharedMesh = mesh;
+            piece.AddComponent<MeshRenderer>().sharedMaterial = material;
+            _outfitMeshes.Add(mesh);
+            return piece;
+        }
+
         static Mesh CreateConeMesh(float radius, float height, int segments)
         {
             var mesh = new Mesh { name = "Cone" };
@@ -1663,6 +2048,12 @@ namespace Caos.Player
         static readonly Color MonkeyMuzzle = new Color32(226, 184, 132, 255);
         static readonly Color PororoBlue = new Color32(66, 150, 214, 255);
         static readonly Color BeakOrange = new Color32(246, 154, 42, 255);
+        static readonly Color StandardFur = new Color32(74, 71, 68, 255);
+        static readonly Color StandardPaw = new Color32(112, 107, 101, 255);
+        static readonly Color StandardBelly = new Color32(242, 238, 229, 255);
+        static readonly Color HelmetTan = new Color32(201, 172, 128, 255);
+        static readonly Color HelmetTrim = new Color32(36, 33, 30, 255);
+        static readonly Color HelmetMetal = new Color32(158, 152, 142, 255);
 
         // ---------------------------------------------------------- gorros
 
@@ -1677,6 +2068,7 @@ namespace Caos.Player
 
             switch (_hatIndex)
             {
+                case 0: AviatorHelmet(); break;
                 case 1: HatParty(); break;
                 case 2: HatTop(); break;
                 case 3: HatCrown(); break;
@@ -1686,7 +2078,171 @@ namespace Caos.Player
                 case 7: HatPizza(); break;
                 case 8: HatIceCream(); break;
                 case 9: HatBanana(); break;
+                case 10: break; // Sin gorro
             }
+        }
+
+        /// <summary>
+        /// Casco de aviador de cuero: cúpula, banda oscura, visera, orejeras,
+        /// remaches y una placa lateral con el color del jugador.
+        /// </summary>
+        void AviatorHelmet()
+        {
+            var leather = MakeMaterial(HelmetTan, 0.18f);
+            var trim = MakeMaterial(HelmetTrim, 0.32f);
+
+            MeshPiece("AviatorDome",
+                BuildHelmetDomeMesh(1.84f, 2.30f, 0.60f, 36, 12), leather);
+            MeshPiece("AviatorBand",
+                BuildHelmetTubeMesh(1.82f, 1.90f, 0.585f, 0.635f, 36), trim);
+
+            Piece(PrimitiveType.Cube, "AviatorBrim",
+                new Vector3(0f, 1.845f, 0.55f),
+                new Vector3(0.46f, 0.03f, 0.16f), HelmetTrim,
+                Quaternion.Euler(10f, 0f, 0f), false, 0.3f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Piece(PrimitiveType.Sphere, "AviatorEarFlap",
+                    new Vector3(side * 0.56f, 1.76f, 0f),
+                    new Vector3(0.14f, 0.20f, 0.18f), HelmetTan, null, false, 0.2f);
+                Piece(PrimitiveType.Sphere, "AviatorEarTrim",
+                    new Vector3(side * 0.56f, 1.70f, 0.02f),
+                    new Vector3(0.10f, 0.04f, 0.13f), HelmetTrim, null, false, 0.3f);
+            }
+
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 6f;
+                Piece(PrimitiveType.Sphere, "AviatorRivet",
+                    new Vector3(Mathf.Cos(angle) * 0.60f, 1.87f,
+                        Mathf.Sin(angle) * 0.60f),
+                    Vector3.one * 0.022f, HelmetMetal, null, false, 0.6f, 0.5f);
+            }
+
+            Piece(PrimitiveType.Cube, "AviatorBadge",
+                new Vector3(0.60f, 1.88f, 0.10f),
+                new Vector3(0.018f, 0.09f, 0.07f), HelmetMetal,
+                Quaternion.Euler(0f, 0f, -12f), false, 0.5f, 0.3f);
+            var accent = Piece(PrimitiveType.Cube, "AviatorBadgeAccent",
+                new Vector3(0.615f, 1.88f, 0.10f),
+                new Vector3(0.012f, 0.045f, 0.035f), playerColor,
+                Quaternion.Euler(0f, 0f, -12f), false, 0.45f);
+            _accentMaterials.Add(accent.GetComponent<Renderer>().sharedMaterial);
+        }
+
+        Mesh BuildHelmetDomeMesh(float baseY, float topY, float radius,
+            int segments, int rings)
+        {
+            var vertices = new List<Vector3>((rings + 1) * (segments + 1) + 1);
+            var uvs = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(rings * segments * 6 + segments * 3);
+
+            for (int ring = 0; ring <= rings; ring++)
+            {
+                float t = ring / (float)rings;
+                float y = Mathf.Lerp(baseY, topY, t);
+                float rr = radius * Mathf.Pow(Mathf.Cos(t * Mathf.PI * 0.5f), 0.82f);
+
+                for (int segment = 0; segment <= segments; segment++)
+                {
+                    float angle = segment * Mathf.PI * 2f / segments;
+                    vertices.Add(new Vector3(Mathf.Cos(angle) * rr, y,
+                        Mathf.Sin(angle) * rr));
+                    uvs.Add(new Vector2(segment / (float)segments, t));
+                }
+            }
+
+            int topCenter = vertices.Count;
+            vertices.Add(new Vector3(0f, topY, 0f));
+            uvs.Add(new Vector2(0.5f, 1f));
+
+            for (int ring = 0; ring < rings; ring++)
+            {
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int a = ring * (segments + 1) + segment;
+                    int b = a + segments + 1;
+
+                    triangles.Add(a);
+                    triangles.Add(b);
+                    triangles.Add(a + 1);
+
+                    triangles.Add(a + 1);
+                    triangles.Add(b);
+                    triangles.Add(b + 1);
+                }
+            }
+
+            int lastRing = rings * (segments + 1);
+            for (int segment = 0; segment < segments; segment++)
+            {
+                triangles.Add(topCenter);
+                triangles.Add(lastRing + segment + 1);
+                triangles.Add(lastRing + segment);
+            }
+
+            var mesh = new Mesh { name = "HelmetDome" };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            WeldSeamNormals(mesh, rings, segments);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        Mesh BuildHelmetTubeMesh(float y0, float y1, float inner, float outer,
+            int segments)
+        {
+            var vertices = new List<Vector3>((segments + 1) * 4);
+            var uvs = new List<Vector2>(vertices.Capacity);
+            var triangles = new List<int>(segments * 24);
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                float cos = Mathf.Cos(angle);
+                float sin = Mathf.Sin(angle);
+
+                vertices.Add(new Vector3(cos * outer, y0, sin * outer));
+                vertices.Add(new Vector3(cos * outer, y1, sin * outer));
+                vertices.Add(new Vector3(cos * inner, y0, sin * inner));
+                vertices.Add(new Vector3(cos * inner, y1, sin * inner));
+                uvs.Add(new Vector2(i / (float)segments, 0f));
+                uvs.Add(new Vector2(i / (float)segments, 1f));
+                uvs.Add(new Vector2(i / (float)segments, 0f));
+                uvs.Add(new Vector2(i / (float)segments, 1f));
+            }
+
+            for (int i = 0; i < segments; i++)
+            {
+                int a = i * 4;
+                int b = (i + 1) * 4;
+
+                AddQuad(triangles, a, a + 1, b, b + 1);       // pared exterior
+                AddQuad(triangles, a + 2, b + 2, a + 3, b + 3); // pared interior
+                AddQuad(triangles, a + 3, b + 3, a + 1, b + 1); // aro superior
+                AddQuad(triangles, a, b, a + 2, b + 2);         // aro inferior
+            }
+
+            var mesh = new Mesh { name = "HelmetTube" };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static void AddQuad(List<int> triangles, int a, int b, int c, int d)
+        {
+            triangles.Add(a);
+            triangles.Add(b);
+            triangles.Add(c);
+            triangles.Add(c);
+            triangles.Add(b);
+            triangles.Add(d);
         }
 
         void HatParty()
@@ -1896,12 +2452,22 @@ namespace Caos.Player
             CreateLegRigs();
             BuildLegs();
 
+            bool standard = _costumeIndex == 0;
             float spread = _legSpread;
-            float shoeWidth = 0.24f * _legScale;
+            float shoeWidth = (standard ? 0.16f : 0.24f) * _legScale;
+            float shoeHeight = standard ? 0.10f : 0.14f;
+            float shoeLength = standard ? 0.20f : 0.28f;
+            float shoeY = standard ? 0.065f : 0.10f;
+            float shoeZ = standard ? 0.11f : 0.08f;
+            float toeLength = standard ? 0.14f : 0.20f;
+            float soleHeight = standard ? 0.022f : 0.03f;
+            float soleY = shoeY - shoeHeight * 0.5f - soleHeight * 0.5f + 0.005f;
             var ankleOffset = new Vector3(0f, AnkleY, 0f);
-            Color shoeColor = _costumeIndex == 2 ? BeakOrange
+            Color shoeColor = standard ? StandardFur
+                : _costumeIndex == 2 ? BeakOrange
                 : _costumeIndex == 1 ? MonkeyMuzzle : Dark;
-            Color soleColor = _costumeIndex == 2 ? BeakOrange : White;
+            Color soleColor = standard ? StandardPaw
+                : _costumeIndex == 2 ? BeakOrange : White;
 
             for (int side = -1; side <= 1; side += 2)
             {
@@ -1911,24 +2477,26 @@ namespace Caos.Player
                 // Zapato partido en talón y punta: la punta cuelga de su propio
                 // pivote para flexionar al caminar en lugar de girar en bloque.
                 var shoe = Piece(PrimitiveType.Cube, "Shoe",
-                    new Vector3(side * spread, 0.10f, 0.08f),
-                    new Vector3(shoeWidth, 0.14f, 0.28f), shoeColor);
+                    new Vector3(side * spread, shoeY, shoeZ),
+                    new Vector3(shoeWidth, shoeHeight, shoeLength), shoeColor);
                 AttachToPivot(shoe, ankle, ankleOffset);
 
                 var sole = Piece(PrimitiveType.Cube, "Sole",
-                    new Vector3(side * spread, 0.025f, 0.08f),
-                    new Vector3(shoeWidth * 1.05f, 0.03f, 0.28f), soleColor);
+                    new Vector3(side * spread, soleY, shoeZ),
+                    new Vector3(shoeWidth * 1.05f, soleHeight, shoeLength), soleColor);
                 AttachToPivot(sole, ankle, ankleOffset);
 
                 var toe = MakePivot("Toe",
-                    new Vector3(side * spread, 0.10f - AnkleY, 0.22f), ankle);
+                    new Vector3(side * spread, shoeY - AnkleY, shoeZ + shoeLength * 0.5f),
+                    ankle);
                 _toes[i] = toe;
                 PivotPiece(PrimitiveType.Cube, "ToeCap", toe,
-                    new Vector3(0f, 0f, 0.055f),
-                    new Vector3(shoeWidth, 0.14f, 0.20f), shoeColor);
+                    new Vector3(0f, 0f, toeLength * 0.28f),
+                    new Vector3(shoeWidth, shoeHeight, toeLength), shoeColor);
                 PivotPiece(PrimitiveType.Cube, "ToeSole", toe,
-                    new Vector3(0f, -0.075f, 0.055f),
-                    new Vector3(shoeWidth * 1.05f, 0.03f, 0.20f), soleColor);
+                    new Vector3(0f, -shoeHeight * 0.5f - soleHeight * 0.5f,
+                        toeLength * 0.28f),
+                    new Vector3(shoeWidth * 1.05f, soleHeight, toeLength), soleColor);
             }
 
             BuildArms();
@@ -1942,17 +2510,22 @@ namespace Caos.Player
         void BuildArms()
         {
             TorsoRing(1.15f, out float rx, out _, out _);
+            bool standard = _costumeIndex == 0;
             bool mega = EffectiveBuild == 3;
-            float radius = 0.10f * (0.85f + 0.15f * _bodyWidth);
-            float upperLength = mega ? 0.11f : 0.12f;
-            float lowerLength = mega ? 0.10f : 0.11f;
+            // En el estándar «radius» es el diámetro de la cápsula: brazos
+            // cortos y gruesos, tipo aleta, que se clavan en el torso.
+            float radius = (standard ? 0.26f : 0.10f) * (0.85f + 0.15f * _bodyWidth);
+            float upperLength = standard ? 0.16f : (mega ? 0.11f : 0.12f);
+            float lowerLength = standard ? 0.13f : (mega ? 0.10f : 0.11f);
             float elbowDrop = upperLength * 2f;
+            Color armColor = standard ? StandardFur : EffectiveLimbColor;
+            Color pawColor = standard ? StandardPaw : EffectiveLimbColor;
 
             for (int side = -1; side <= 1; side += 2)
             {
                 int i = side < 0 ? 0 : 1;
-                float x = side * (rx + radius + 0.04f);
-                Quaternion tilt = Quaternion.Euler(0f, 0f, side * 12f);
+                float x = side * (standard ? rx + radius * 0.5f : rx + radius + 0.04f);
+                Quaternion tilt = Quaternion.Euler(0f, 0f, side * (standard ? 8f : 12f));
 
                 var shoulder = MakePivot("Shoulder", new Vector3(x, ShoulderY, 0f), _outfitRoot);
                 _shoulders[i] = shoulder;
@@ -1960,9 +2533,16 @@ namespace Caos.Player
                 _elbows[i] = elbow;
                 Vector3 elbowOffset = shoulder.localPosition + new Vector3(0f, -elbowDrop, 0f);
 
+                if (standard)
+                {
+                    PivotPiece(PrimitiveType.Sphere, "ShoulderCap", shoulder,
+                        Vector3.zero, Vector3.one * radius * 1.05f,
+                        armColor, true, null, 0.2f);
+                }
+
                 var upper = Piece(PrimitiveType.Capsule, "ArmUpper",
                     new Vector3(x, ShoulderY - upperLength, 0f),
-                    new Vector3(radius, upperLength, radius), EffectiveLimbColor,
+                    new Vector3(radius, upperLength, radius), armColor,
                     tilt, true, 0.25f);
                 AttachToPivot(upper, shoulder, shoulder.localPosition);
                 RegisterJiggle(upper, 0.30f);
@@ -1970,17 +2550,29 @@ namespace Caos.Player
                 var forearm = Piece(PrimitiveType.Capsule, "ArmLower",
                     new Vector3(x, ShoulderY - elbowDrop - lowerLength, 0f),
                     new Vector3(radius * 0.92f, lowerLength, radius * 0.92f),
-                    EffectiveLimbColor, tilt, true, 0.25f);
+                    armColor, tilt, true, 0.25f);
                 AttachToPivot(forearm, elbow, elbowOffset);
 
                 // La mano deja de ser una esfera rígida: muñeca, palma, cuatro
-                // dedos con dos falanges y pulgar, todos procedurales.
-                var hand = MakePivot("Wrist",
-                    new Vector3(0f, -lowerLength * 2.55f, 0f), elbow);
+                // dedos con dos falanges y pulgar, todos procedurales. El
+                // estándar lleva una manopla redonda, sin dedos a la vista.
+                float wristDrop = standard
+                    ? -(lowerLength * 2f + radius * 0.32f)
+                    : -lowerLength * 2.55f;
+                var hand = MakePivot("Wrist", new Vector3(0f, wristDrop, 0f), elbow);
                 _hands[i] = hand;
                 PivotPiece(PrimitiveType.Sphere, "Palm", hand, Vector3.zero,
-                    new Vector3(radius * 1.15f, radius * 0.95f, radius * 0.9f),
-                    EffectiveLimbColor, true, null, 0.25f);
+                    standard
+                        ? new Vector3(radius * 0.78f, radius * 0.66f, radius * 0.62f)
+                        : new Vector3(radius * 1.15f, radius * 0.95f, radius * 0.9f),
+                    pawColor, true, null, 0.25f);
+
+                if (standard)
+                {
+                    _fingerKnuckles[i] = new Transform[0];
+                    _fingerTips[i] = new Transform[0];
+                    continue;
+                }
 
                 float fingerRadius = radius * 0.23f;
                 var knuckles = new Transform[4];
@@ -1994,14 +2586,14 @@ namespace Caos.Player
                     PivotPiece(PrimitiveType.Capsule, "FingerBase", knuckle,
                         new Vector3(0f, -0.024f, 0f),
                         new Vector3(fingerRadius, 0.024f, fingerRadius),
-                        EffectiveLimbColor, true, null, 0.28f);
+                        pawColor, true, null, 0.28f);
 
                     var tip = MakePivot("FingerTip", new Vector3(0f, -0.05f, 0f), knuckle);
                     tips[f] = tip;
                     PivotPiece(PrimitiveType.Sphere, "FingerEnd", tip,
                         new Vector3(0f, -0.012f, 0f),
                         Vector3.one * fingerRadius * 1.15f,
-                        EffectiveLimbColor, true, null, 0.28f);
+                        pawColor, true, null, 0.28f);
                 }
                 _fingerKnuckles[i] = knuckles;
                 _fingerTips[i] = tips;
@@ -2012,7 +2604,7 @@ namespace Caos.Player
                 PivotPiece(PrimitiveType.Capsule, "ThumbBase", thumb,
                     new Vector3(0f, -0.022f, 0f),
                     new Vector3(fingerRadius * 1.1f, 0.022f, fingerRadius * 1.1f),
-                    EffectiveLimbColor, true, Quaternion.Euler(0f, 0f, -side * 28f), 0.25f);
+                    pawColor, true, Quaternion.Euler(0f, 0f, -side * 28f), 0.25f);
             }
 
             BuildPistol();
@@ -2136,7 +2728,7 @@ namespace Caos.Player
         {
             switch (_shirtIndex)
             {
-                case 0: ShirtPlain(new Color32(96, 168, 224, 255)); break;
+                case 0: break; // Sin camisa: se ve la panza del personaje
                 case 1: ShirtStripes(); break;
                 case 2: ShirtSuit(); break;
                 case 3: ShirtJacket(); break;
@@ -2232,7 +2824,7 @@ namespace Caos.Player
         {
             switch (_pantsIndex)
             {
-                case 0: PantsPlain(new Color32(58, 74, 116, 255)); break;
+                case 0: break; // Sin pantalón: se ve la panza del personaje
                 case 1: PantsShorts(); break;
                 case 2: PantsSkirt(); break;
                 case 3: PantsStripes(); break;
@@ -2284,6 +2876,11 @@ namespace Caos.Player
 
         void BuildFaceDetails()
         {
+            if (_costumeIndex == 0)
+            {
+                BuildStandardFace();
+                return;
+            }
             if (_costumeIndex == 1)
             {
                 BuildMonkeyFace();
@@ -2296,6 +2893,44 @@ namespace Caos.Player
             }
 
             BuildHumanFace();
+        }
+
+        /// <summary>
+        /// Cara del personaje estándar: hocico claro, nariz pequeña y ojos
+        /// redondos. Todo se apoya en la malla única, sin piezas flotantes.
+        /// </summary>
+        void BuildStandardFace()
+        {
+            float snoutZ = BodySurfaceZ(1.66f, 0f) - 0.012f;
+            var snout = Piece(PrimitiveType.Sphere, "Muzzle",
+                new Vector3(0f, 1.66f, snoutZ),
+                new Vector3(0.20f, 0.13f, 0.13f), StandardBelly, null, false, 0.35f);
+            _bellyMaterials.Add(snout.GetComponent<Renderer>().sharedMaterial);
+
+            // Nariz y boca se clavan en el hocico, no flotan delante de él.
+            Piece(PrimitiveType.Sphere, "Nose",
+                new Vector3(0f, 1.705f, snoutZ + 0.052f),
+                new Vector3(0.055f, 0.045f, 0.045f), Dark, null, false, 0.65f);
+            Piece(PrimitiveType.Cube, "Mouth",
+                new Vector3(0f, 1.62f, snoutZ + 0.052f),
+                new Vector3(0.055f, 0.010f, 0.014f), Dark, null, false, 0.4f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float eyeX = side * 0.15f;
+                float eyeY = 1.80f;
+                float eyeZ = BodySurfaceZ(eyeY, eyeX) - 0.012f;
+
+                Piece(PrimitiveType.Sphere, "EyeWhite",
+                    new Vector3(eyeX, eyeY, eyeZ),
+                    new Vector3(0.078f, 0.088f, 0.075f), White, null, false, 0.45f);
+                Piece(PrimitiveType.Sphere, "Pupil",
+                    new Vector3(eyeX, eyeY, eyeZ + 0.030f),
+                    new Vector3(0.048f, 0.060f, 0.045f), Dark, null, false, 0.75f);
+                Piece(PrimitiveType.Sphere, "EyeGlint",
+                    new Vector3(eyeX - side * 0.010f, eyeY + 0.018f, eyeZ + 0.045f),
+                    Vector3.one * 0.016f, White, null, false, 0.85f);
+            }
         }
 
         void BuildHumanFace()
@@ -2427,26 +3062,28 @@ namespace Caos.Player
 
         void FaceGlasses()
         {
+            float z = BodySurfaceZ(1.80f, 0.13f) + 0.02f;
             var rotation = Quaternion.Euler(90f, 0f, 0f);
             for (int side = -1; side <= 1; side += 2)
             {
                 Piece(PrimitiveType.Cylinder, "GlassFrame",
-                    new Vector3(side * 0.12f, 1.95f, 0.29f),
+                    new Vector3(side * 0.13f, 1.80f, z),
                     new Vector3(0.17f, 0.012f, 0.17f), Dark, rotation);
                 Piece(PrimitiveType.Cylinder, "GlassLens",
-                    new Vector3(side * 0.12f, 1.95f, 0.305f),
+                    new Vector3(side * 0.13f, 1.80f, z + 0.015f),
                     new Vector3(0.14f, 0.010f, 0.14f), Cyan, rotation);
             }
-            Piece(PrimitiveType.Cube, "GlassBridge", new Vector3(0f, 1.95f, 0.31f),
+            Piece(PrimitiveType.Cube, "GlassBridge", new Vector3(0f, 1.80f, z + 0.02f),
                 new Vector3(0.08f, 0.02f, 0.02f), Dark);
         }
 
         void FaceMustache()
         {
+            float z = BodySurfaceZ(1.66f, 0f) + 0.07f;
             for (int side = -1; side <= 1; side += 2)
             {
                 Piece(PrimitiveType.Capsule, "Mustache",
-                    new Vector3(side * 0.07f, 1.80f, 0.29f),
+                    new Vector3(side * 0.07f, 1.69f, z),
                     new Vector3(0.10f, 0.035f, 0.10f), Brown,
                     Quaternion.Euler(0f, 0f, side * 20f));
             }
@@ -2454,16 +3091,18 @@ namespace Caos.Player
 
         void FaceNose()
         {
-            Piece(PrimitiveType.Sphere, "ClownNose", new Vector3(0f, 1.88f, 0.32f),
+            float z = BodySurfaceZ(1.70f, 0f) + 0.08f;
+            Piece(PrimitiveType.Sphere, "ClownNose", new Vector3(0f, 1.70f, z),
                 Vector3.one * 0.18f, Red);
         }
 
         void FacePatch()
         {
-            Piece(PrimitiveType.Sphere, "EyePatch", new Vector3(-0.12f, 1.95f, 0.29f),
+            float z = BodySurfaceZ(1.80f, -0.13f) - 0.01f;
+            Piece(PrimitiveType.Sphere, "EyePatch", new Vector3(-0.13f, 1.80f, z),
                 new Vector3(0.15f, 0.15f, 0.06f), Dark);
-            Piece(PrimitiveType.Cube, "PatchStrap", new Vector3(0f, 2.03f, 0f),
-                new Vector3(0.58f, 0.025f, 0.58f), Dark);
+            Piece(PrimitiveType.Cube, "PatchStrap", new Vector3(0f, 1.90f, 0f),
+                new Vector3(1.15f, 0.025f, 1.15f), Dark);
         }
 
         // ---------------------------------------------------------- nombre
