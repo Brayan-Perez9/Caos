@@ -174,11 +174,16 @@ namespace Caos.Net
 
                 // Un Connect sincronizado puede bloquearse casi un minuto si el
                 // host no responde. Limitamos la espera para dar un error claro.
+                Debug.Log($"[Caos] Conectando a {endpoint}…");
                 var task = client.ConnectAsync(address.Trim(), remotePort);
-                if (!task.Wait(TimeSpan.FromSeconds(6)) || !client.Connected)
+                if (!task.Wait(TimeSpan.FromSeconds(8)) || !client.Connected)
                 {
                     client.Close();
                     error = $"Tiempo de espera agotado al conectar con {endpoint}.";
+                    if (!CaosRoomCode.IsPublicIPv4(address.Trim()))
+                        error += " Esa IP es privada: el código es de LAN.";
+                    else
+                        error += " El anfitrión no tiene ese TCP abierto hacia Internet.";
                     return false;
                 }
 

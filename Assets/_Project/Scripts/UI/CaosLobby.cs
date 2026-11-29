@@ -207,7 +207,18 @@ namespace Caos.UI
 
         void Join(string host, int port)
         {
-            if (_peer.Connect(host, port, out string error))
+            _status = $"Conectando con {host}:{port}…";
+            bool connected = _peer.Connect(host, port, out string error);
+
+            // En Internet el primer SYN a veces se pierde; repetimos una vez
+            // antes de dar el error definitivo.
+            if (!connected)
+            {
+                Debug.Log("[Caos] Primer intento fallido; reintentando…");
+                connected = _peer.Connect(host, port, out error);
+            }
+
+            if (connected)
             {
                 _status = $"Conectado a la sala de {host}:{port}.";
                 _chat.Add("Conectado. Esperando al anfitrión…");
@@ -216,6 +227,8 @@ namespace Caos.UI
             else
             {
                 _status = $"No se pudo entrar en {host}:{port}. {error}";
+                if (!CaosRoomCode.IsPublicIPv4(host))
+                    _status += " Ese código es de LAN; pide a tu amigo el código de Internet.";
                 Debug.LogWarning($"[Caos] Fallo al unirse a {host}:{port}: {error}");
             }
         }
@@ -240,43 +253,67 @@ namespace Caos.UI
 
             CaosUpnp.Result mapped = forwarding.Result;
             string queriedIp = publicIpTask.Result;
+
+            bool routerReportedIp = !string.IsNullOrEmpty(mapped.RouterExternalIp) &&
+                                    mapped.RouterExternalIp != "0.0.0.0";
+            bool routerIpPublic = CaosRoomCode.IsPublicIPv4(mapped.RouterExternalIp);
+            bool cgnat = mapped.Success && routerReportedIp && !routerIpPublic;
+            bool queriedPublic = CaosRoomCode.IsPublicIPv4(queriedIp);
+            bool internetReady = false;
             string publicIp = string.Empty;
 
-            if (mapped.Success && CaosRoomCode.IsPublicIPv4(mapped.RouterExternalIp))
-                publicIp = mapped.RouterExternalIp;
-            else if (CaosRoomCode.IsPublicIPv4(queriedIp))
-                publicIp = queriedIp;
-
-            if (mapped.Success && !string.IsNullOrEmpty(publicIp))
+            if (cgnat)
             {
-                _publicIp = publicIp;
-                _outsidePort = mapped.ExternalPort;
-                _roomCode = CaosRoomCode.Build(publicIp, mapped.ExternalPort);
-                _publicStatus = $"Internet listo por UPnP ({InternetEndpoint()}).";
-                _status = $"Código copiado: {_roomCode}. Envíalo a tu amigo.";
+                _publicStatus = "CGNAT detectado: el router abrió el puerto, pero su IP es privada.";
+                _status = "Código de LAN copiado. Tu operadora usa CGNAT; haría falta un relay.";
+                _chat.Add("CGNAT detectado: este código no sirve desde Internet.");
             }
-            else if (!string.IsNullOrEmpty(publicIp))
+            else if (mapped.Success && routerIpPublic)
+            {
+                publicIp = mapped.RouterExternalIp;
+                internetReady = true;
+            }
+            else if (queriedPublic)
+            {
+                publicIp = queriedIp;
+                internetReady = mapped.Success;
+            }
+            else
+            {
+                _publicStatus = mapped.Success
+                    ? "Puerto abierto, pero sin IP pública consultable."
+                    : $"Puerto sin abrir: {mapped.Error}";
+            }
+
+            if (!string.IsNullOrEmpty(publicIp))
             {
                 _publicIp = publicIp;
-                _outsidePort = internalPort;
-                _roomCode = CaosRoomCode.Build(publicIp, internalPort);
-                _publicStatus = mapped.Success
-                    ? "El router está en CGNAT: el código puede no funcionar."
-                    : $"UPnP no disponible: {mapped.Error}";
-                _status = $"Código copiado: {_roomCode}. Puede fallar si el puerto no está abierto.";
+                _outsidePort = mapped.Success ? mapped.ExternalPort : internalPort;
+                _roomCode = CaosRoomCode.Build(publicIp, _outsidePort);
+
+                if (internetReady)
+                {
+                    _publicStatus = $"Internet listo ({InternetEndpoint()}, puerto abierto por el router).";
+                    _status = $"Código copiado: {_roomCode}. Envíalo a tu amigo.";
+                }
+                else
+                {
+                    _publicStatus = $"IP pública {publicIp}, pero el router no confirmó el puerto.";
+                    _status = $"Código copiado: {_roomCode}. Puede fallar si el puerto está cerrado.";
+                }
             }
             else
             {
                 _publicIp = string.Empty;
                 _outsidePort = internalPort;
                 _roomCode = CaosRoomCode.Build(CaosRoomCode.LocalAddress(), internalPort);
-                _publicStatus = "Sin IP pública: código de LAN.";
                 _status = $"Código de LAN copiado: {_roomCode}.";
             }
 
             GUIUtility.systemCopyBuffer = _roomCode;
             _chat.Add("Código listo y copiado al portapapeles.");
-            Debug.Log($"[Caos] Código de sala listo: {_roomCode} → {InternetEndpoint()}");
+            Debug.Log($"[Caos] Código de sala listo: {_roomCode} → {InternetEndpoint()} " +
+                      $"(puerto abierto={mapped.Success}, CGNAT={cgnat})");
             _preparingInternet = false;
         }
 
@@ -411,8 +448,15 @@ namespace Caos.UI
                 GUI.Label(new Rect(x + 210f, y + 18f, 260f, 30f), code, _titleStyle);
                 if (GUI.Button(new Rect(x + width - 160f, y, 160f, 42f), "COPIAR CÓDIGO"))
                 {
-                    GUIUtility.systemCopyBuffer = code;
-                    _status = "Código copiado. Envíalo a tu amigo por chat.";
+                    if (_preparingInternet)
+                    {
+                        _status = "Espera un momento: aún se está preparando el código de Internet.";
+                    }
+                    else
+                    {
+                        GUIUtility.systemCopyBuffer = code;
+                        _status = "Código copiado. Envíalo a tu amigo por chat.";
+                    }
                 }
             }
             else
