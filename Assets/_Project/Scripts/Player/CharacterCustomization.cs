@@ -116,6 +116,9 @@ namespace Caos.Player
         readonly Transform[] _toes = new Transform[2];
         readonly float[] _handCurl = new float[2];
         readonly float[] _toeCurl = new float[2];
+        // El panda estándar lleva un brazo de una sola pieza: el codo no se
+        // dobla para que la malla lisa no se parta.
+        bool _rigidArms;
         Transform _gunRoot;
         readonly Transform[] _weaponVariants = new Transform[4];
         ArenaWeaponKind _weaponKind = ArenaWeaponKind.Pistola;
@@ -474,7 +477,8 @@ namespace Caos.Player
                 float swingArc = sword
                     ? Mathf.Sin((1f - _meleeSwing) * Mathf.PI) * 62f * _meleeSwing
                     : 0f;
-                armAngle = Mathf.Lerp(armAngle, -58f - _fireRecoil * 14f + swingArc, hold);
+                armAngle = Mathf.Lerp(armAngle,
+                    (_rigidArms ? -74f : -58f) - _fireRecoil * 14f + swingArc, hold);
                 // La mano izquierda baja al cargador mientras recarga.
                 if (i == 0 && reload > 0f)
                     armAngle = Mathf.Lerp(armAngle,
@@ -493,11 +497,20 @@ namespace Caos.Player
                 var elbow = _elbows[i];
                 if (elbow != null)
                 {
-                    float elbowAngle = Mathf.Lerp(12f, -32f, hold)
-                        - _fireRecoil * 14f + rollTuck * 85f;
-                    if (i == 0 && reload > 0f)
-                        elbowAngle = Mathf.Lerp(elbowAngle, -52f, reload * 0.7f);
-                    elbow.localRotation = Quaternion.Euler(elbowAngle, 0f, 0f);
+                    if (_rigidArms)
+                    {
+                        // Brazo de una pieza: el codo queda recto y todo el
+                        // movimiento sale del hombro.
+                        elbow.localRotation = Quaternion.identity;
+                    }
+                    else
+                    {
+                        float elbowAngle = Mathf.Lerp(12f, -32f, hold)
+                            - _fireRecoil * 14f + rollTuck * 85f;
+                        if (i == 0 && reload > 0f)
+                            elbowAngle = Mathf.Lerp(elbowAngle, -52f, reload * 0.7f);
+                        elbow.localRotation = Quaternion.Euler(elbowAngle, 0f, 0f);
+                    }
                 }
 
                 var hand = _hands[i];
@@ -2570,6 +2583,13 @@ namespace Caos.Player
                 int i = side < 0 ? 0 : 1;
                 var ankle = _legRigs[i].ankle;
 
+                // El panda estándar lleva patas redondeadas, no zapatos.
+                if (standard)
+                {
+                    BuildStandardFoot(side, i, ankle);
+                    continue;
+                }
+
                 // Zapato partido en talón y punta: la punta cuelga de su propio
                 // pivote para flexionar al caminar en lugar de girar en bloque.
                 var shoe = Piece(PrimitiveType.Cube, "Shoe",
@@ -2599,6 +2619,50 @@ namespace Caos.Player
         }
 
         /// <summary>
+        /// Pata redondeada del panda estándar: una almohadilla blanda que asoma
+        /// bajo la panza, con una suela más clara y tres dedos suaves. Sustituye
+        /// al zapato cúbico, que se leía como un bloque pegado al tobillo.
+        /// </summary>
+        void BuildStandardFoot(int side, int index, Transform ankle)
+        {
+            float scale = _legScale;
+            float width = 0.20f * scale;
+            float height = 0.13f;
+            float length = 0.30f;
+            float footY = 0.085f;
+            float footZ = 0.12f;
+            var ankleOffset = new Vector3(0f, AnkleY, 0f);
+
+            // Pata principal: elipse alargada hacia delante, no un cubo.
+            var foot = Piece(PrimitiveType.Sphere, "Paw",
+                new Vector3(side * _legSpread, footY, footZ),
+                new Vector3(width, height, length),
+                StandardFur, null, true, 0.12f);
+            AttachToPivot(foot, ankle, ankleOffset);
+
+            // Almohadilla inferior, un tono más clara que el pelaje.
+            var pad = Piece(PrimitiveType.Sphere, "PawPad",
+                new Vector3(side * _legSpread, 0.038f, footZ + 0.01f),
+                new Vector3(width * 0.92f, 0.05f, length * 0.88f),
+                StandardPaw, null, true, 0.18f);
+            AttachToPivot(pad, ankle, ankleOffset);
+
+            // Los dedos cuelgan de un pivote delantero para acompañar el paso.
+            var toe = MakePivot("Toe",
+                new Vector3(side * _legSpread, footY - AnkleY,
+                    footZ + length * 0.5f - 0.03f),
+                ankle);
+            _toes[index] = toe;
+            for (int f = -1; f <= 1; f++)
+            {
+                PivotPiece(PrimitiveType.Sphere, "ToePad", toe,
+                    new Vector3(f * width * 0.26f, -0.012f, 0.018f),
+                    new Vector3(width * 0.28f, height * 0.32f, length * 0.22f),
+                    StandardPaw, true, null, 0.2f);
+            }
+        }
+
+        /// <summary>
         /// Brazos separados del torso y colgados de un hombro pivotante, con
         /// suficiente holgura para que se vean incluso en Gordísimo. El rebote
         /// blando se registra después de colgarlos para usar su pose final.
@@ -2608,11 +2672,12 @@ namespace Caos.Player
             TorsoRing(1.15f, out float rx, out _, out _);
             bool standard = _costumeIndex == 0;
             bool mega = EffectiveBuild == 3;
-            // En el estándar «radius» es el diámetro de la cápsula: brazos
-            // cortos y gruesos, tipo aleta, que se clavan en el torso.
+            _rigidArms = standard;
+            // En el estándar «radius» marca el grosor del brazo liso; en el
+            // resto de trajes es el radio de las cápsulas articuladas.
             float radius = (standard ? 0.26f : 0.10f) * (0.85f + 0.15f * _bodyWidth);
-            float upperLength = standard ? 0.16f : (mega ? 0.11f : 0.12f);
-            float lowerLength = standard ? 0.13f : (mega ? 0.10f : 0.11f);
+            float upperLength = standard ? 0.13f : (mega ? 0.11f : 0.12f);
+            float lowerLength = standard ? 0.10f : (mega ? 0.10f : 0.11f);
             float elbowDrop = upperLength * 2f;
             Color armColor = standard ? StandardFur : EffectiveLimbColor;
             Color pawColor = standard ? StandardPaw : EffectivePawColor;
@@ -2620,10 +2685,11 @@ namespace Caos.Player
             for (int side = -1; side <= 1; side += 2)
             {
                 int i = side < 0 ? 0 : 1;
-                float x = side * (standard ? rx + radius * 0.5f : rx + radius + 0.04f);
-                Quaternion tilt = Quaternion.Euler(0f, 0f, side * (standard ? 8f : 12f));
+                float x = side * (standard ? rx + radius * 0.38f : rx + radius + 0.04f);
+                Quaternion tilt = Quaternion.Euler(0f, 0f, side * 12f);
 
-                var shoulder = MakePivot("Shoulder", new Vector3(x, ShoulderY, 0f), _outfitRoot);
+                var shoulder = MakePivot("Shoulder",
+                    new Vector3(x, ShoulderY, standard ? 0.04f : 0f), _outfitRoot);
                 _shoulders[i] = shoulder;
                 var elbow = MakePivot("Elbow", new Vector3(0f, -elbowDrop, 0f), shoulder);
                 _elbows[i] = elbow;
@@ -2631,9 +2697,9 @@ namespace Caos.Player
 
                 if (standard)
                 {
-                    PivotPiece(PrimitiveType.Sphere, "ShoulderCap", shoulder,
-                        Vector3.zero, Vector3.one * radius * 1.05f,
-                        armColor, true, null, 0.2f);
+                    BuildStandardArm(i, shoulder, elbow, radius, elbowDrop, lowerLength,
+                        armColor, pawColor);
+                    continue;
                 }
 
                 var upper = Piece(PrimitiveType.Capsule, "ArmUpper",
@@ -2658,25 +2724,13 @@ namespace Caos.Player
                 }
 
                 // La mano deja de ser una esfera rígida: muñeca, palma, cuatro
-                // dedos con dos falanges y pulgar, todos procedurales. El
-                // estándar lleva una manopla redonda, sin dedos a la vista.
-                float wristDrop = standard
-                    ? -(lowerLength * 2f + radius * 0.32f)
-                    : -lowerLength * 2.55f;
+                // dedos con dos falanges y pulgar, todos procedurales.
+                float wristDrop = -lowerLength * 2.55f;
                 var hand = MakePivot("Wrist", new Vector3(0f, wristDrop, 0f), elbow);
                 _hands[i] = hand;
                 PivotPiece(PrimitiveType.Sphere, "Palm", hand, Vector3.zero,
-                    standard
-                        ? new Vector3(radius * 0.78f, radius * 0.66f, radius * 0.62f)
-                        : new Vector3(radius * 1.15f, radius * 0.95f, radius * 0.9f),
+                    new Vector3(radius * 1.15f, radius * 0.95f, radius * 0.9f),
                     pawColor, true, null, 0.25f);
-
-                if (standard)
-                {
-                    _fingerKnuckles[i] = new Transform[0];
-                    _fingerTips[i] = new Transform[0];
-                    continue;
-                }
 
                 float fingerRadius = radius * 0.23f;
                 var knuckles = new Transform[4];
@@ -2712,6 +2766,152 @@ namespace Caos.Player
             }
 
             BuildPistol();
+        }
+
+        /// <summary>
+        /// Brazo liso del panda estándar: una sola malla continua del hombro a
+        /// la muñeca, con la punta superior redondeada y sin bultos de
+        /// articulación, para que no parezca una pila de bolas. La remata una
+        /// pata redondeada con tres dedos suaves.
+        /// </summary>
+        void BuildStandardArm(int index, Transform shoulder, Transform elbow,
+            float capsuleRadius, float elbowDrop, float lowerLength,
+            Color armColor, Color pawColor)
+        {
+            float r = capsuleRadius * 0.72f;
+            float lowerHeight = lowerLength * 2f + capsuleRadius * 0.32f;
+            float length = elbowDrop + lowerHeight;
+
+            // Una sola malla lisa del hombro a la muñeca: sin costuras ni
+            // bultos de articulación. La punta superior es redondeada y la
+            // inferior queda tapada por la pata.
+            var mesh = BuildStandardArmMesh(r, length);
+            var material = MakeMaterial(armColor, 0.22f);
+            _fleshMaterials.Add(material);
+
+            var tube = new GameObject("Arm");
+            tube.transform.SetParent(shoulder, false);
+            tube.AddComponent<MeshFilter>().sharedMesh = mesh;
+            tube.AddComponent<MeshRenderer>().sharedMaterial = material;
+            _outfitMeshes.Add(mesh);
+
+            // Muñeca al final del brazo: ahí cuelga la pata y el arma.
+            var hand = MakePivot("Wrist", new Vector3(0f, -lowerHeight, 0f), elbow);
+            _hands[index] = hand;
+
+            // Pata redondeada que remata el brazo, un poco más ancha.
+            PivotPiece(PrimitiveType.Sphere, "Paw", hand,
+                new Vector3(0f, -r * 0.20f, r * 0.10f),
+                new Vector3(r * 2.10f, r * 1.80f, r * 2.00f),
+                pawColor, true, null, 0.28f);
+
+            // Tres dedos suaves en la punta de la pata.
+            for (int f = -1; f <= 1; f++)
+            {
+                PivotPiece(PrimitiveType.Sphere, "Toe", hand,
+                    new Vector3(f * r * 0.52f, -r * 0.78f, r * 0.85f),
+                    new Vector3(r * 0.44f, r * 0.32f, r * 0.36f),
+                    pawColor, true, null, 0.3f);
+            }
+
+            _fingerKnuckles[index] = new Transform[0];
+            _fingerTips[index] = new Transform[0];
+            _thumbs[index] = null;
+        }
+
+        /// <summary>
+        /// Malla del brazo estándar: media esfera en el hombro y un tubo que
+        /// se afina hacia la muñeca. Sin tapas planas, así no hay líneas de
+        /// z-fighting ni escalones entre tramos.
+        /// </summary>
+        Mesh BuildStandardArmMesh(float radius, float length)
+        {
+            const int segments = 20;
+            const int hemisphereRings = 6;
+            const int tubeRings = 12;
+            int totalRings = hemisphereRings + tubeRings;
+
+            var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var triangles = new List<int>();
+
+            int topCenter = vertices.Count;
+            vertices.Add(new Vector3(0f, radius, 0f));
+            uvs.Add(new Vector2(0.5f, 1f));
+
+            int firstRing = vertices.Count;
+            for (int ring = 1; ring <= hemisphereRings; ring++)
+            {
+                float a = Mathf.PI * 0.5f * ring / hemisphereRings;
+                float y = radius * Mathf.Cos(a);
+                float rr = radius * Mathf.Sin(a);
+                for (int s = 0; s <= segments; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / segments;
+                    vertices.Add(new Vector3(
+                        Mathf.Cos(angle) * rr, y, Mathf.Sin(angle) * rr));
+                    uvs.Add(new Vector2(s / (float)segments,
+                        1f - ring / (float)totalRings));
+                }
+            }
+
+            for (int ring = 1; ring <= tubeRings; ring++)
+            {
+                float t = ring / (float)tubeRings;
+                float y = -length * t;
+                float taper = Mathf.Lerp(1f, 0.94f, t)
+                    - Mathf.Sin(t * Mathf.PI) * 0.02f;
+                float rr = radius * taper;
+                for (int s = 0; s <= segments; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / segments;
+                    vertices.Add(new Vector3(
+                        Mathf.Cos(angle) * rr, y, Mathf.Sin(angle) * rr));
+                    uvs.Add(new Vector2(s / (float)segments,
+                        1f - (hemisphereRings + ring) / (float)totalRings));
+                }
+            }
+
+            // Tapa superior redondeada.
+            for (int s = 0; s < segments; s++)
+            {
+                triangles.Add(topCenter);
+                triangles.Add(firstRing + s + 1);
+                triangles.Add(firstRing + s);
+            }
+
+            // Laterales del tubo.
+            for (int ring = 0; ring < totalRings - 1; ring++)
+            {
+                int a = firstRing + ring * (segments + 1);
+                int b = a + segments + 1;
+                for (int s = 0; s < segments; s++)
+                {
+                    triangles.Add(a + s);
+                    triangles.Add(a + s + 1);
+                    triangles.Add(b + s);
+
+                    triangles.Add(a + s + 1);
+                    triangles.Add(b + s + 1);
+                    triangles.Add(b + s);
+                }
+            }
+
+            var mesh = new Mesh { name = "StandardArm" };
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+
+            var normals = mesh.normals;
+            for (int ring = 0; ring < totalRings; ring++)
+            {
+                int first = firstRing + ring * (segments + 1);
+                normals[first + segments] = normals[first];
+            }
+            mesh.normals = normals;
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         /// <summary>
