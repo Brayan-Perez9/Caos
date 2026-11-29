@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using System.Xml.Linq;
@@ -9,10 +10,10 @@ using System.Xml.Linq;
 namespace Caos.Net
 {
     /// <summary>
-    /// Abre el puerto TCP del anfitrión en el router mediante UPnP IGD.
-    /// No añade dependencias ni servidores: solo habla con el gateway de la red.
-    /// Si el router no tiene UPnP o el ISP usa CGNAT, Devuelve un error claro
-    /// y el juego cae al código de LAN.
+    /// Abre el puerto TCP del anfitrión en el router. Prueba UPnP IGD y, si
+    /// no está disponible, NAT-PMP en el gateway. No usa servidores externos:
+    /// solo habla con el router de la red. Si nada funciona o hay CGNAT,
+    /// devuelve un error claro y el juego cae al código de LAN.
     /// </summary>
     public static class CaosUpnp
     {
@@ -31,137 +32,384 @@ namespace Caos.Net
             public string Type;
         }
 
-        const string SearchTarget = "urn:schemas-upnp-org:device:InternetGatewayDevice:1";
-        const string MappingDescription = "Caos Express";
+        sealed class NatPmpResult
+        {
+            public bool Success;
+            public string Error = string.Empty;
+            public IPAddress Gateway;
+            public string ExternalIp = string.Empty;
+            public int ExternalPort;
+        }
 
+        enum ForwardMethod { None, Upnp, NatPmp }
+
+        static readonly string[] SearchTargets =
+        {
+            "urn:schemas-upnp-org:device:InternetGatewayDevice:1",
+            "urn:schemas-upnp-org:device:InternetGatewayDevice:2",
+        };
+        const string MappingDescription = "Caos Express";
+        const int NatPmpPort = 5351;
+        const int NatPmpLifetime = 7200;
+
+        static ForwardMethod _lastMethod;
         static string _lastControlUrl;
         static string _lastServiceType;
         static int _lastExternalPort;
+        static IPAddress _lastGateway;
+        static int _lastInternalPort;
 
         public static Result Forward(int internalPort)
         {
             var result = new Result { ExternalPort = internalPort };
+            string upnpError = string.Empty;
 
             try
             {
                 string location = Discover();
                 if (string.IsNullOrEmpty(location))
                 {
-                    result.Error = "UPnP no encontrado en la red.";
-                    return result;
+                    upnpError = "UPnP no encontrado en la red.";
                 }
-
-                Service service = ReadService(location);
-                if (service == null)
+                else
                 {
-                    result.Error = "El router no expone WANIPConnection/WANPPPConnection.";
-                    return result;
-                }
-
-                string routerIp = new Uri(location).Host;
-                string internalIp = FindLocalIpFor(routerIp);
-                result.RouterIp = routerIp;
-
-                string lastError = string.Empty;
-                for (int attempt = 0; attempt < 20; attempt++)
-                {
-                    int externalPort = internalPort + attempt;
-                    if (externalPort > 65535) break;
-
-                    if (AddMapping(service, externalPort, internalPort, internalIp, out lastError))
+                    Service service = ReadService(location);
+                    if (service == null)
                     {
-                        result.Success = true;
-                        result.Error = string.Empty;
-                        result.ExternalPort = externalPort;
-                        result.RouterExternalIp = GetExternalIp(service);
+                        upnpError = "El router no expone WANIPConnection/WANPPPConnection.";
+                    }
+                    else
+                    {
+                        string routerIp = new Uri(location).Host;
+                        string internalIp = FindLocalIpFor(routerIp);
+                        result.RouterIp = routerIp;
 
-                        _lastControlUrl = service.Control.AbsoluteUri;
-                        _lastServiceType = service.Type;
-                        _lastExternalPort = externalPort;
-                        return result;
+                        string lastError = string.Empty;
+                        for (int attempt = 0; attempt < 20; attempt++)
+                        {
+                            int externalPort = internalPort + attempt;
+                            if (externalPort > 65535) break;
+
+                            if (AddMapping(service, externalPort, internalPort, internalIp, out lastError))
+                            {
+                                result.Success = true;
+                                result.Error = string.Empty;
+                                result.ExternalPort = externalPort;
+                                result.RouterExternalIp = GetExternalIp(service);
+
+                                _lastMethod = ForwardMethod.Upnp;
+                                _lastControlUrl = service.Control.AbsoluteUri;
+                                _lastServiceType = service.Type;
+                                _lastExternalPort = externalPort;
+                                return result;
+                            }
+                        }
+
+                        upnpError = string.IsNullOrEmpty(lastError)
+                            ? "El router rechazó el reenvío UPnP."
+                            : lastError;
                     }
                 }
-
-                result.Error = string.IsNullOrEmpty(lastError)
-                    ? "El router rechazó el reenvío de puerto."
-                    : lastError;
             }
             catch (Exception exception)
             {
-                result.Error = exception.Message;
+                upnpError = exception.Message;
             }
 
+            // Plan B: routers que desactivan UPnP suelen responder a NAT-PMP.
+            NatPmpResult nat = ForwardNatPmp(internalPort);
+            if (nat.Success)
+            {
+                result.Success = true;
+                result.Error = string.Empty;
+                result.ExternalPort = nat.ExternalPort;
+                result.RouterIp = nat.Gateway != null ? nat.Gateway.ToString() : string.Empty;
+                result.RouterExternalIp = nat.ExternalIp;
+
+                _lastMethod = ForwardMethod.NatPmp;
+                _lastGateway = nat.Gateway;
+                _lastInternalPort = internalPort;
+                _lastExternalPort = nat.ExternalPort;
+                return result;
+            }
+
+            result.Error = string.IsNullOrEmpty(upnpError)
+                ? nat.Error
+                : upnpError + " " + nat.Error;
             return result;
         }
 
         public static bool DeleteForward()
         {
-            if (string.IsNullOrEmpty(_lastControlUrl) ||
-                string.IsNullOrEmpty(_lastServiceType) ||
-                _lastExternalPort <= 0) return false;
+            bool deleted = false;
 
+            if (_lastMethod == ForwardMethod.Upnp &&
+                !string.IsNullOrEmpty(_lastControlUrl) &&
+                !string.IsNullOrEmpty(_lastServiceType) &&
+                _lastExternalPort > 0)
+            {
+                try
+                {
+                    var service = new Service
+                    {
+                        Control = new Uri(_lastControlUrl),
+                        Type = _lastServiceType,
+                    };
+
+                    string body =
+                        $"<u:DeletePortMapping xmlns:u=\"{Escape(service.Type)}\">" +
+                        "<NewRemoteHost></NewRemoteHost>" +
+                        $"<NewExternalPort>{_lastExternalPort}</NewExternalPort>" +
+                        "<NewProtocol>TCP</NewProtocol>" +
+                        "</u:DeletePortMapping>";
+
+                    Soap(service, "DeletePortMapping", body);
+                    deleted = true;
+                }
+                catch
+                {
+                    deleted = false;
+                }
+            }
+            else if (_lastMethod == ForwardMethod.NatPmp &&
+                     _lastGateway != null && _lastExternalPort > 0)
+            {
+                try
+                {
+                    deleted = DeleteNatPmp(_lastGateway, _lastInternalPort, _lastExternalPort);
+                }
+                catch
+                {
+                    deleted = false;
+                }
+            }
+
+            _lastMethod = ForwardMethod.None;
+            _lastControlUrl = null;
+            _lastServiceType = null;
+            _lastExternalPort = 0;
+            _lastGateway = null;
+            _lastInternalPort = 0;
+            return deleted;
+        }
+
+        // ------------------------------------------------------ NAT-PMP / PCP
+
+        static NatPmpResult ForwardNatPmp(int internalPort)
+        {
+            var result = new NatPmpResult();
+            IPAddress gateway = GatewayAddress();
+            if (gateway == null)
+            {
+                result.Error = "No se encontró la puerta de enlace IPv4.";
+                return result;
+            }
+            result.Gateway = gateway;
+
+            byte[] addressReply = NatPmpRequest(gateway, new byte[] { 0, 0 }, 128,
+                out string addressError);
+            if (addressReply == null || addressReply.Length < 12)
+            {
+                result.Error = string.IsNullOrEmpty(addressError)
+                    ? "NAT-PMP no respondió."
+                    : addressError;
+                return result;
+            }
+
+            int addressResult = ReadUInt16(addressReply, 2);
+            if (addressResult != 0)
+            {
+                result.Error = "NAT-PMP no dio la IP pública: " + NatPmpError(addressResult);
+                return result;
+            }
+
+            result.ExternalIp = new IPAddress(new[]
+            {
+                addressReply[8], addressReply[9], addressReply[10], addressReply[11]
+            }).ToString();
+
+            byte[] mapRequest = new byte[12];
+            mapRequest[0] = 0;
+            mapRequest[1] = 2; // 2 = mapear TCP
+            WriteUInt16(mapRequest, 4, (ushort)internalPort);
+            WriteUInt16(mapRequest, 6, (ushort)internalPort);
+            WriteUInt32(mapRequest, 8, NatPmpLifetime);
+
+            byte[] mapReply = NatPmpRequest(gateway, mapRequest, 130, out string mapError);
+            if (mapReply == null || mapReply.Length < 16)
+            {
+                result.Error = string.IsNullOrEmpty(mapError)
+                    ? "NAT-PMP no abrió el puerto."
+                    : mapError;
+                return result;
+            }
+
+            int mapResult = ReadUInt16(mapReply, 2);
+            if (mapResult != 0)
+            {
+                result.Error = "NAT-PMP rechazó el puerto: " + NatPmpError(mapResult);
+                return result;
+            }
+
+            result.ExternalPort = ReadUInt16(mapReply, 10);
+            if (result.ExternalPort < 1 || result.ExternalPort > 65535)
+            {
+                result.Error = "NAT-PMP devolvió un puerto no válido.";
+                return result;
+            }
+
+            result.Success = true;
+            result.Error = string.Empty;
+            return result;
+        }
+
+        static bool DeleteNatPmp(IPAddress gateway, int internalPort, int externalPort)
+        {
+            byte[] request = new byte[12];
+            request[0] = 0;
+            request[1] = 2;
+            WriteUInt16(request, 4, (ushort)internalPort);
+            WriteUInt16(request, 6, 0);
+            WriteUInt32(request, 8, 0);
+
+            byte[] reply = NatPmpRequest(gateway, request, 130, out _);
+            return reply != null && reply.Length >= 4 && ReadUInt16(reply, 2) == 0;
+        }
+
+        static byte[] NatPmpRequest(IPAddress gateway, byte[] payload,
+            int expectedOpcode, out string error)
+        {
+            error = string.Empty;
+            int[] waits = { 250, 500, 1000, 2000 };
+            var target = new IPEndPoint(gateway, NatPmpPort);
+
+            using (var udp = new UdpClient(0, AddressFamily.InterNetwork))
+            {
+                foreach (int wait in waits)
+                {
+                    udp.Client.ReceiveTimeout = wait;
+                    try
+                    {
+                        udp.Send(payload, payload.Length, target);
+                        var from = new IPEndPoint(IPAddress.Any, 0);
+                        byte[] data = udp.Receive(ref from);
+
+                        if (!from.Address.Equals(gateway)) continue;
+                        if (data.Length >= 4 && data[0] == 0 &&
+                            data[1] == (byte)expectedOpcode) return data;
+                    }
+                    catch (SocketException exception)
+                    {
+                        if (exception.SocketErrorCode == SocketError.ConnectionRefused ||
+                            exception.SocketErrorCode == SocketError.ConnectionReset)
+                        {
+                            error = "El gateway cerró NAT-PMP (puerto 5351).";
+                            break;
+                        }
+                        error = exception.Message;
+                    }
+                    catch (Exception exception)
+                    {
+                        error = exception.Message;
+                        break;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        static IPAddress GatewayAddress()
+        {
             try
             {
-                var service = new Service
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
-                    Control = new Uri(_lastControlUrl),
-                    Type = _lastServiceType,
-                };
-
-                string body =
-                    $"<u:DeletePortMapping xmlns:u=\"{Escape(service.Type)}\">" +
-                    "<NewRemoteHost></NewRemoteHost>" +
-                    $"<NewExternalPort>{_lastExternalPort}</NewExternalPort>" +
-                    "<NewProtocol>TCP</NewProtocol>" +
-                    "</u:DeletePortMapping>";
-
-                Soap(service, "DeletePortMapping", body);
-                return true;
+                    if (nic.OperationalStatus != OperationalStatus.Up) continue;
+                    foreach (var gateway in nic.GetIPProperties().GatewayAddresses)
+                    {
+                        if (gateway.Address != null &&
+                            gateway.Address.AddressFamily == AddressFamily.InterNetwork &&
+                            !gateway.Address.Equals(IPAddress.Any))
+                            return gateway.Address;
+                    }
+                }
             }
             catch
             {
-                return false;
+                // Sin información de interfaces: no hay NAT-PMP posible.
             }
-            finally
+            return null;
+        }
+
+        static string NatPmpError(int code)
+        {
+            switch (code)
             {
-                _lastControlUrl = null;
-                _lastServiceType = null;
-                _lastExternalPort = 0;
+                case 1: return "versión no soportada";
+                case 2: return "desautorizado en el router";
+                case 3: return "fallo de red del router";
+                case 4: return "sin puertos libres";
+                case 5: return "operación no soportada";
+                default: return "código " + code;
             }
+        }
+
+        static int ReadUInt16(byte[] data, int offset)
+        {
+            return (data[offset] << 8) | data[offset + 1];
+        }
+
+        static void WriteUInt16(byte[] data, int offset, ushort value)
+        {
+            data[offset] = (byte)(value >> 8);
+            data[offset + 1] = (byte)value;
+        }
+
+        static void WriteUInt32(byte[] data, int offset, uint value)
+        {
+            data[offset] = (byte)(value >> 24);
+            data[offset + 1] = (byte)(value >> 16);
+            data[offset + 2] = (byte)(value >> 8);
+            data[offset + 3] = (byte)value;
         }
 
         static string Discover()
         {
             var endpoint = new IPEndPoint(IPAddress.Parse("239.255.255.250"), 1900);
-            byte[] request = Encoding.ASCII.GetBytes(
-                "M-SEARCH * HTTP/1.1\r\n" +
-                "HOST: 239.255.255.250:1900\r\n" +
-                "MAN: \"ssdp:discover\"\r\n" +
-                "MX: 2\r\n" +
-                "ST: " + SearchTarget + "\r\n" +
-                "\r\n");
 
             using (var udp = new UdpClient())
             {
                 udp.Client.ReceiveTimeout = 1200;
 
-                for (int send = 0; send < 2; send++)
+                foreach (string target in SearchTargets)
                 {
-                    udp.Send(request, request.Length, endpoint);
-                    DateTime deadline = DateTime.Now.AddSeconds(2);
+                    byte[] request = Encoding.ASCII.GetBytes(
+                        "M-SEARCH * HTTP/1.1\r\n" +
+                        "HOST: 239.255.255.250:1900\r\n" +
+                        "MAN: \"ssdp:discover\"\r\n" +
+                        "MX: 2\r\n" +
+                        "ST: " + target + "\r\n" +
+                        "\r\n");
 
-                    while (DateTime.Now < deadline)
+                    for (int send = 0; send < 2; send++)
                     {
-                        try
+                        udp.Send(request, request.Length, endpoint);
+                        DateTime deadline = DateTime.Now.AddSeconds(2);
+
+                        while (DateTime.Now < deadline)
                         {
-                            var remote = new IPEndPoint(IPAddress.Any, 0);
-                            byte[] data = udp.Receive(ref remote);
-                            string location = Header(Encoding.ASCII.GetString(data), "LOCATION");
-                            if (!string.IsNullOrEmpty(location)) return location.Trim();
-                        }
-                        catch (SocketException)
-                        {
-                            break;
+                            try
+                            {
+                                var remote = new IPEndPoint(IPAddress.Any, 0);
+                                byte[] data = udp.Receive(ref remote);
+                                string location = Header(Encoding.ASCII.GetString(data), "LOCATION");
+                                if (!string.IsNullOrEmpty(location)) return location.Trim();
+                            }
+                            catch (SocketException)
+                            {
+                                break;
+                            }
                         }
                     }
                 }
@@ -191,8 +439,8 @@ namespace Caos.Net
             {
                 string type = Child(element, "serviceType");
                 if (string.IsNullOrEmpty(type) ||
-                    (!type.Contains("WANIPConnection:1") &&
-                     !type.Contains("WANPPPConnection:1"))) continue;
+                    (!type.Contains("WANIPConnection:") &&
+                     !type.Contains("WANPPPConnection:"))) continue;
 
                 string control = Child(element, "controlURL");
                 if (string.IsNullOrEmpty(control)) continue;
