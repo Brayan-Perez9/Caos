@@ -230,6 +230,7 @@ namespace Caos.Net
 
         public void Shutdown()
         {
+            bool wasHost = _role == Role.Host;
             _running = false;
 
             try { _listener?.Stop(); } catch { /* ya detenido */ }
@@ -249,6 +250,7 @@ namespace Caos.Net
             _acceptThread = null;
             _role = Role.None;
             port = _defaultPort > 0 ? _defaultPort : 7777;
+            if (wasHost) CaosUpnp.DeleteForward();
             PeerListChanged?.Invoke(string.Empty);
         }
 

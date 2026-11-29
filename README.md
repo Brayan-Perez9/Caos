@@ -13,14 +13,12 @@ Extrae el ZIP en una carpeta (por ejemplo, Escritorio > Caos) y abre `Caos.exe`.
 ## Jugar con un amigo
 
 1. En el menú, pulsa **LOBBY MULTIJUGADOR** (botón independiente, arriba a la izquierda).
-2. El anfitrión pulsa **CREAR SALA**.
-3. El juego muestra un código tipo `CAOS-XXXXXXXXXX`; pulsa **COPIAR CÓDIGO** y envíalo.
-4. Tu amigo pulsa **LOBBY MULTIJUGADOR**, escribe el código y pulsa **UNIRSE**.
+2. El anfitrión pulsa **CREAR SALA**. El juego abre el puerto por UPnP, obtiene la IP pública y **copia automáticamente** un código `CAOS-XXXXXXXXXX`.
+3. Envía ese código a tu amigo por chat.
+4. Tu amigo pulsa **LOBBY MULTIJUGADOR**, pega el código y pulsa **UNIRSE**. No tiene que escribir IPs ni puertos.
 5. El anfitrión pulsa **INICIAR MISIÓN**.
 
-**Misma Wi-Fi/LAN:** el código `CAOS-...` funciona tal cual; guarda la IP privada y el puerto. Si el firewall bloquea, permite `Caos.exe` en el anfitrión.
-
-**Redes distintas (Internet):** el código LAN no sirve. Al pulsar **CREAR SALA**, el juego consulta la IP pública y copia automáticamente `IP:PUERTO` al portapapeles; también puedes repetirlo con **IP PÚBLICA** y **COPIAR INTERNET**. El anfitrión debe abrir ese **TCP** en su router (por defecto `7777`; si el router usa otro puerto externo, cámbialo en el campo **PUERTO**). Tu amigo pega `IP:PUERTO` (o un DDNS con puerto, p. ej. `micasa.ddns.net:7777`) en el campo de unión. El juego no usa servidor relay, así que sin ese puerto abierto no hay conexión.
+El mismo código sirve en LAN y, cuando el UPnP funciona, también entre redes distintas. Si el router no tiene UPnP o el proveedor usa CGNAT, el juego lo indica y el código queda como LAN; en ese caso haría falta abrir el TCP en el router o usar un relay/VPN. El juego no necesita servidor externo.
 
 ## Controles
 

@@ -8,10 +8,10 @@ using UnityEngine;
 namespace Caos.Net
 {
     /// <summary>
-    /// Código de sala generado por el juego. Codifica la IP privada y el puerto
-    /// del host en 10 caracteres: CAOS-XXXXXXXXXX. Ese código sirve en LAN.
-    /// Para jugar por Internet se usa directamente IP pública:PUERTO (o un
-    /// DDNS:PUERTO) y el anfitrión debe abrir ese TCP en su router.
+    /// Código de sala generado por el juego. Codifica una IPv4 y un puerto en
+    /// 10 caracteres: CAOS-XXXXXXXXXX. El anfitrión genera el código con su IP
+    /// pública tras abrir el puerto por UPnP, así el invitado solo pega el
+    /// código. Si no hay UPnP, el código cae a la IP de LAN.
     /// </summary>
     public static class CaosRoomCode
     {
@@ -91,6 +91,24 @@ namespace Caos.Net
             string text = address.ToString();
             if (text == "127.0.0.1" || text.StartsWith("169.254.")) return;
             if (!found.Contains(text)) found.Add(text);
+        }
+
+        /// <summary>
+        /// True si la IPv4 es enrutable desde otra red. Descarta privadas,
+        /// loopback, link-local y el rango CGNAT 100.64/10.
+        /// </summary>
+        public static bool IsPublicIPv4(string host)
+        {
+            if (!IPAddress.TryParse(host, out var address) ||
+                address.AddressFamily != AddressFamily.InterNetwork) return false;
+
+            byte[] b = address.GetAddressBytes();
+            if (b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224) return false;
+            if (b[0] == 192 && b[1] == 168) return false;
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return false;
+            if (b[0] == 169 && b[1] == 254) return false;
+            if (b[0] == 100 && b[1] >= 64 && b[1] <= 127) return false;
+            return true;
         }
 
         public static bool TryParse(string input, out string host, out int port)

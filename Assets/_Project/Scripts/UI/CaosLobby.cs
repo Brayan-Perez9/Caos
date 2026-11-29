@@ -1,10 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using Caos.Dungeon;
 using Caos.Maps;
@@ -14,9 +15,9 @@ using Caos.Player;
 namespace Caos.UI
 {
     /// <summary>
-    /// Lobby de la sala: CREAR SALA genera un código CAOS-XXXXXXXXXX para la
-    /// LAN y muestra además IP pública:PUERTO para Internet. UNIRSE acepta
-    /// código, IP:PUERTO o DDNS:PUERTO. El host decide cuándo arranca la misión.
+    /// Lobby de la sala: CREAR SALA abre el puerto por UPnP y genera un código
+    /// CAOS-XXXXXXXXXX con la IP pública, que se copia solo. El invitado pega
+    /// ese código y pulsa UNIRSE. Sin UPnP se usa el código de LAN.
     /// </summary>
     public class CaosLobby : MonoBehaviour
     {
@@ -29,10 +30,11 @@ namespace Caos.UI
         string _name = "Jugador";
         string _status = "Crea una sala o escribe el código/IP de tu amigo.";
         string _chatText = string.Empty;
+        string _roomCode = string.Empty;
         string _publicIp = string.Empty;
         string _publicStatus = "IP pública: no consultada.";
-        string _outsidePortText = "7777";
-        bool _fetchingPublicIp;
+        int _outsidePort = 7777;
+        bool _preparingInternet;
         readonly List<string> _chat = new List<string>();
         bool _started;
         bool _autoStart;
@@ -67,13 +69,22 @@ namespace Caos.UI
 
             if (CaosRoomCode.TryParseCommandLine(out string host, out int port))
             {
-                _joinText = CaosRoomCode.Build(host, port);
+                string raw = string.Empty;
+                foreach (string argument in args)
+                {
+                    if (argument != null &&
+                        argument.StartsWith("-code=", StringComparison.OrdinalIgnoreCase))
+                        raw = argument.Substring(6);
+                }
+                _joinText = string.IsNullOrEmpty(raw) ? CaosRoomCode.Build(host, port) : raw;
                 Join(host, port);
             }
         }
 
         void OnDestroy()
         {
+            // El peer persiste entre escenas: él libera el reenvío UPnP al
+            // cerrar la sala o la aplicación, no al cambiar de escena.
             if (_peer != null) _peer.MessageReceived -= OnMessage;
         }
 
@@ -172,14 +183,21 @@ namespace Caos.UI
 
         void CreateRoom()
         {
+            if (_peer.IsHost)
+            {
+                _status = "Ya hay una sala creada. Envía el código a tu amigo.";
+                return;
+            }
+
             if (_peer.StartHost(out string error))
             {
                 _peer.DisplayName = _name;
-                _outsidePortText = _peer.Port.ToString();
-                _status = "Sala creada. Preparando y copiando los datos para Internet…";
+                _outsidePort = _peer.Port;
+                _roomCode = CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port);
+                _status = "Sala creada. Preparando código para Internet…";
                 _chat.Add("Sala creada. Esperando invitados…");
-                Debug.Log($"[Caos] Código de sala: {CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port)}");
-                StartCoroutine(FetchPublicIp());
+                Debug.Log($"[Caos] Código inicial (LAN): {_roomCode}");
+                StartCoroutine(PrepareInternetRoom());
             }
             else
             {
@@ -202,55 +220,94 @@ namespace Caos.UI
             }
         }
 
-        IEnumerator FetchPublicIp()
+        /// <summary>
+        /// Abre el puerto por UPnP, consulta la IP pública y deja en el
+        /// portapapeles un código CAOS-... que funciona fuera de la LAN.
+        /// </summary>
+        IEnumerator PrepareInternetRoom()
         {
-            if (_fetchingPublicIp) yield break;
-            _fetchingPublicIp = true;
-            _publicStatus = "Consultando IP pública…";
+            if (_preparingInternet || _peer == null || !_peer.IsHost) yield break;
+            _preparingInternet = true;
+            _publicStatus = "Abriendo puerto y consultando IP pública…";
+            _status = "Preparando el código para Internet…";
 
-            using (var request = UnityWebRequest.Get("https://api.ipify.org?format=text"))
+            int internalPort = _peer.Port;
+            var forwarding = Task.Run(() => CaosUpnp.Forward(internalPort));
+            var publicIpTask = Task.Run(QueryPublicIp);
+
+            while (!forwarding.IsCompleted || !publicIpTask.IsCompleted)
+                yield return null;
+
+            CaosUpnp.Result mapped = forwarding.Result;
+            string queriedIp = publicIpTask.Result;
+            string publicIp = string.Empty;
+
+            if (mapped.Success && CaosRoomCode.IsPublicIPv4(mapped.RouterExternalIp))
+                publicIp = mapped.RouterExternalIp;
+            else if (CaosRoomCode.IsPublicIPv4(queriedIp))
+                publicIp = queriedIp;
+
+            if (mapped.Success && !string.IsNullOrEmpty(publicIp))
             {
-                request.timeout = 8;
-                var operation = request.SendWebRequest();
-                while (!operation.isDone) yield return null;
-
-                if (request.result == UnityWebRequest.Result.Success &&
-                    IPAddress.TryParse(request.downloadHandler.text.Trim(), out var address) &&
-                    address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-                {
-                    _publicIp = address.ToString();
-                    _publicStatus = "IP pública lista y copiada.";
-                    CopyInternetEndpoint();
-                    Debug.Log($"[Caos] Datos para Internet copiados al crear sala: {InternetEndpoint()}");
-                }
-                else
-                {
-                    _publicStatus = "No se pudo consultar la IP pública.";
-                    _status = "Sala creada. Escribe tu IP pública:PUERTO en el campo INTERNET.";
-                }
+                _publicIp = publicIp;
+                _outsidePort = mapped.ExternalPort;
+                _roomCode = CaosRoomCode.Build(publicIp, mapped.ExternalPort);
+                _publicStatus = $"Internet listo por UPnP ({InternetEndpoint()}).";
+                _status = $"Código copiado: {_roomCode}. Envíalo a tu amigo.";
+            }
+            else if (!string.IsNullOrEmpty(publicIp))
+            {
+                _publicIp = publicIp;
+                _outsidePort = internalPort;
+                _roomCode = CaosRoomCode.Build(publicIp, internalPort);
+                _publicStatus = mapped.Success
+                    ? "El router está en CGNAT: el código puede no funcionar."
+                    : $"UPnP no disponible: {mapped.Error}";
+                _status = $"Código copiado: {_roomCode}. Puede fallar si el puerto no está abierto.";
+            }
+            else
+            {
+                _publicIp = string.Empty;
+                _outsidePort = internalPort;
+                _roomCode = CaosRoomCode.Build(CaosRoomCode.LocalAddress(), internalPort);
+                _publicStatus = "Sin IP pública: código de LAN.";
+                _status = $"Código de LAN copiado: {_roomCode}.";
             }
 
-            _fetchingPublicIp = false;
+            GUIUtility.systemCopyBuffer = _roomCode;
+            _chat.Add("Código listo y copiado al portapapeles.");
+            Debug.Log($"[Caos] Código de sala listo: {_roomCode} → {InternetEndpoint()}");
+            _preparingInternet = false;
         }
 
-        int OutsidePort()
+        static string QueryPublicIp()
         {
-            return int.TryParse(_outsidePortText, out int value) && value >= 1 && value <= 65535
-                ? value
-                : _peer != null ? _peer.Port : 7777;
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create("https://api.ipify.org?format=text");
+                request.Timeout = 5000;
+                request.ReadWriteTimeout = 5000;
+
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    string text = reader.ReadToEnd().Trim();
+                    return IPAddress.TryParse(text, out var address) &&
+                           address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                        ? address.ToString()
+                        : string.Empty;
+                }
+            }
+            catch
+            {
+                return string.Empty;
+            }
         }
 
         string InternetEndpoint()
         {
             string ip = string.IsNullOrEmpty(_publicIp) ? "<IP pública>" : _publicIp;
-            return ip + ":" + OutsidePort();
-        }
-
-        void CopyInternetEndpoint()
-        {
-            // Solo el endpoint: el amigo puede pegarlo directamente en UNIRSE.
-            GUIUtility.systemCopyBuffer = InternetEndpoint();
-            _status = $"Copiado {InternetEndpoint()}. Abre TCP {OutsidePort()} en tu router.";
+            return ip + ":" + _outsidePort;
         }
 
         void StartMission()
@@ -347,7 +404,9 @@ namespace Caos.UI
 
             if (_peer.IsHost)
             {
-                string code = CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port);
+                string code = string.IsNullOrEmpty(_roomCode)
+                    ? CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port)
+                    : _roomCode;
                 GUI.Label(new Rect(x + 210f, y - 4f, 150f, 26f), "CÓDIGO DE SALA", _labelStyle);
                 GUI.Label(new Rect(x + 210f, y + 18f, 260f, 30f), code, _titleStyle);
                 if (GUI.Button(new Rect(x + width - 160f, y, 160f, 42f), "COPIAR CÓDIGO"))
@@ -362,7 +421,7 @@ namespace Caos.UI
                 if (GUI.Button(new Rect(x + width - 190f, y, 190f, 42f), "UNIRSE"))
                 {
                     if (CaosRoomCode.TryParse(_joinText, out string host, out int port)) Join(host, port);
-                    else _status = "Dato no válido. Usa CAOS-XXXXXXXXXX, IP:PUERTO o DDNS:PUERTO (ej. 192.168.1.5:7777).";
+                    else _status = "Dato no válido. Pega el código CAOS-XXXXXXXXXX que te envió el anfitrión.";
                 }
             }
             y += 54f;
@@ -372,36 +431,18 @@ namespace Caos.UI
 
             if (_peer.IsHost)
             {
-                var addresses = CaosRoomCode.LocalAddresses();
-                string list = string.Empty;
-                for (int i = 0; i < addresses.Count; i++)
-                {
-                    if (i > 0) list += " · ";
-                    list += addresses[i] + ":" + _peer.Port;
-                }
-
-                GUI.Label(new Rect(x, y, width, 34f), $"IP LAN: {list}", _smallStyle);
-                y += 32f;
-
-                GUI.Label(new Rect(x, y, width, 34f),
-                    $"INTERNET: {InternetEndpoint()} · {_publicStatus}", _smallStyle);
+                GUI.Label(new Rect(x, y, width, 30f),
+                    $"SALA EN INTERNET: {InternetEndpoint()} · {_publicStatus}", _smallStyle);
+                y += 30f;
+                if (GUI.Button(new Rect(x, y, 190f, 30f), "REPREPARAR CÓDIGO") &&
+                    !_preparingInternet && !_peer.IsClient)
+                    StartCoroutine(PrepareInternetRoom());
                 y += 34f;
-
-                if (GUI.Button(new Rect(x, y, 150f, 30f), "IP PÚBLICA") &&
-                    !_fetchingPublicIp)
-                    StartCoroutine(FetchPublicIp());
-                GUI.Label(new Rect(x + 158f, y, 80f, 30f), "PUERTO", _labelStyle);
-                _outsidePortText = GUI.TextField(new Rect(x + 238f, y, 76f, 30f),
-                    _outsidePortText, 5);
-                if (GUI.Button(new Rect(x + 324f, y, 180f, 30f), "COPIAR INTERNET"))
-                    CopyInternetEndpoint();
-                y += 36f;
             }
             else
             {
                 GUI.Label(new Rect(x, y, width, 28f),
-                    "En Internet usa IP pública:PUERTO o DDNS:PUERTO; el anfitrión debe abrir ese TCP.",
-                    _smallStyle);
+                    "Pega solo el código que te envíe el anfitrión y pulsa UNIRSE.", _smallStyle);
                 y += 30f;
             }
 
