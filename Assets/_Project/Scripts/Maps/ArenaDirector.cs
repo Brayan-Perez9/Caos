@@ -88,6 +88,8 @@ namespace Caos.Maps
         public bool CanPause => !_finished && !_upgradePending;
         public float Elapsed => _elapsed;
         public int Kills => _kills;
+        /// <summary>La arena no sesga el objetivo: sólo lo hace la mazmorra.</summary>
+        public int LocalKills => 0;
         public int WeaponTier => _tier;
         public bool HasWeapon => _hasWeapon;
         public ArenaWeaponKind Weapon => _weapon;

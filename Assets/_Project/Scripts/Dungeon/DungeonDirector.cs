@@ -41,6 +41,7 @@ namespace Caos.Dungeon
         int _pendingRoomIndex = -1;
         int _seed;
         int _variantId;
+        int _localKills;
         bool _finished;
         bool _victory;
         bool _transition;
@@ -68,6 +69,8 @@ namespace Caos.Dungeon
         public int PartySize => Mathf.Clamp(1 + (_netPlayers != null ? _netPlayers.RemoteCount : 0), 1, 4);
         /// <summary>Multiplicador de densidad, vida y daño según el tamaño del grupo.</summary>
         public float DifficultyScale => 1f + 0.45f * (PartySize - 1);
+        /// <summary>Racha local de bajas: aumenta el agro del jugador local.</summary>
+        public int LocalKills => _localKills;
         public PlayerController Player => _player;
         public ChaosHealth Health => _health;
         public DungeonRoom[] Rooms => _rooms;
@@ -305,6 +308,7 @@ namespace Caos.Dungeon
         public void OnEnemyKilled(Vector3 position)
         {
             if (_finished) return;
+            RegisterKill();
             _state.AddCoins(2);
             ChaosFx.Burst(position + Vector3.up, DungeonPalette.UiYellow, 6);
             CurrentRoom?.NotifyEnemyKilled(position);
@@ -313,11 +317,24 @@ namespace Caos.Dungeon
         public void OnBossDefeated(ArenaBoss boss)
         {
             if (_finished) return;
+            RegisterKill();
             _state.AddCoins(30);
             ChaosFx.Burst(boss != null ? boss.transform.position : transform.position,
                 DungeonPalette.UiYellow, 28);
             ArenaJuice.Current.AddTrauma(0.5f);
             CurrentRoom?.NotifyBossDefeated();
+        }
+
+        /// <summary>
+        /// Cada baja sube la racha local. No se envía por red: cada cliente
+        /// simula sus enemigos y aplica el sesgo sobre su propio jugador.
+        /// </summary>
+        void RegisterKill()
+        {
+            _localKills++;
+            if (_localKills <= 5 || _localKills % 10 == 0)
+                Debug.Log($"[Caos] Agro de mazmorra: {_localKills} bajas locales · " +
+                    $"ventaja de objetivo {DungeonAggro.KillBonus(_localKills):0.00}");
         }
 
         public void OnPlayerDamaged(float amount) => _damageFlash = 0.35f;

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Caos.Dungeon;
 using Caos.Player;
 
 namespace Caos.Maps
@@ -32,6 +33,7 @@ namespace Caos.Maps
         ChaosHealth _health;
         PlayerController _player;
         CharacterController _controller;
+        readonly DungeonAggro.Picker _aggro = new DungeonAggro.Picker();
 
         Transform _head;
         Transform _torso;
@@ -348,9 +350,21 @@ namespace Caos.Maps
             if (_player == null || _controller == null) return;
 
             if (_director == null) _director = FindFirstObjectByType<ArenaDirector>();
+
+            // Sólo la mazmorra alimenta el sesgo; en arena LocalKills es 0.
+            Transform pursued = _player.transform;
+            bool pursuingLocal = true;
+            int localKills = _director != null ? _director.LocalKills : 0;
+            if (localKills > 0)
+            {
+                pursued = _aggro.Choose(transform, _player.transform, localKills, Time.time);
+                if (pursued == null) pursued = _player.transform;
+                pursuingLocal = pursued == _player.transform;
+            }
+
             if (TickStatus()) return;
 
-            Vector3 target = ArenaNavigation.Target(transform.position, _player.transform.position);
+            Vector3 target = ArenaNavigation.Target(transform.position, pursued.position);
             Vector3 flat = target - transform.position;
             flat.y = 0f;
             float distance = flat.magnitude;
@@ -391,11 +405,13 @@ namespace Caos.Maps
 
             Animate(distance);
 
-            float playerDistance = Vector3.Distance(_player.transform.position, transform.position);
-            bool sameFloor = ArenaNavigation.SameFloor(_player.transform.position, transform.position);
-            bool visible = ArenaNavigation.HasLineOfSight(transform, _player.transform);
-            if (playerDistance <= attackRange && sameFloor && visible && Time.time >= _nextAttack &&
-                _director != null && !_director.Finished)
+            float playerDistance = Vector3.Distance(pursued.position, transform.position);
+            bool sameFloor = ArenaNavigation.SameFloor(pursued.position, transform.position);
+            bool visible = ArenaNavigation.HasLineOfSight(transform, pursued);
+            // El golpe sigue siendo autoritativo del jugador local: perseguir a un
+            // compañero no debe quitarle vida al jugador que está al mando.
+            if (pursuingLocal && playerDistance <= attackRange && sameFloor && visible &&
+                Time.time >= _nextAttack && _director != null && !_director.Finished)
             {
                 _nextAttack = Time.time + attackCooldown;
                 _lunge = 0.18f;

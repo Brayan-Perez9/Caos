@@ -12,6 +12,12 @@ namespace Caos.Maps
         bool Finished { get; }
         bool UpgradePending { get; }
 
+        /// <summary>
+        /// Bajas del jugador local que alimentan el sesgo de agro de la mazmorra.
+        /// La arena mantiene el comportamiento clásico con este valor en cero.
+        /// </summary>
+        int LocalKills { get; }
+
         float MonsterSpeed(float baseSpeed);
         float MonsterDamage(float baseDamage);
 

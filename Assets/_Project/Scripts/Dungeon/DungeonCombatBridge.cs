@@ -200,6 +200,9 @@ namespace Caos.Dungeon
 
         bool IArenaCombatDirector.Finished => _director != null && _director.Finished;
 
+        /// <summary>El puente expone la racha de bajas del director de mazmorra.</summary>
+        int IArenaCombatDirector.LocalKills => _director != null ? _director.LocalKills : 0;
+
         // ------------------------------------------------------------ dispara
 
         public void TryFire(Transform shooter, Vector3 aimPoint)

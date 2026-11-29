@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Caos.Dungeon;
 using Caos.Player;
 
 namespace Caos.Maps
@@ -34,6 +35,7 @@ namespace Caos.Maps
         ChaosHealth _health;
         PlayerController _player;
         CharacterController _controller;
+        readonly DungeonAggro.Picker _aggro = new DungeonAggro.Picker();
         Transform _head;
         Transform _torso;
         Transform _spine;
@@ -377,9 +379,20 @@ namespace Caos.Maps
             if (_player == null || _controller == null) return;
 
             if (_director == null) _director = FindFirstObjectByType<ArenaDirector>();
+
+            Transform pursued = _player.transform;
+            bool pursuingLocal = true;
+            int localKills = _director != null ? _director.LocalKills : 0;
+            if (localKills > 0)
+            {
+                pursued = _aggro.Choose(transform, _player.transform, localKills, Time.time);
+                if (pursued == null) pursued = _player.transform;
+                pursuingLocal = pursued == _player.transform;
+            }
+
             if (TickStatus()) return;
 
-            Vector3 target = ArenaNavigation.Target(transform.position, _player.transform.position);
+            Vector3 target = ArenaNavigation.Target(transform.position, pursued.position);
             Vector3 flat = target - transform.position;
             flat.y = 0f;
             float distance = flat.magnitude;
@@ -421,9 +434,12 @@ namespace Caos.Maps
             Animate();
 
             if (Time.time < _nextPower || _director == null || _director.Finished) return;
+            // Los poderes siguen dañando al jugador local, así que sólo se
+            // desencadenan cuando el jefe está persiguiendo a ese jugador.
+            if (!pursuingLocal) return;
 
-            bool sameFloor = ArenaNavigation.SameFloor(_player.transform.position, transform.position);
-            bool visible = ArenaNavigation.HasLineOfSight(transform, _player.transform);
+            bool sameFloor = ArenaNavigation.SameFloor(pursued.position, transform.position);
+            bool visible = ArenaNavigation.HasLineOfSight(transform, pursued);
             if (_kind == ArenaBossKind.Martillo && sameFloor && distance <= slamRadius && visible) Slam();
             else if (_kind == ArenaBossKind.Canion && sameFloor && visible) FireCannon();
             else if (_kind == ArenaBossKind.Tormenta) StormPulse();

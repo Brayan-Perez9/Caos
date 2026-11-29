@@ -26,6 +26,7 @@ namespace Caos.Dungeon
         float _nextShot;
         float _chargedUntil;
         bool _charging;
+        readonly DungeonAggro.Picker _aggro = new DungeonAggro.Picker();
 
         /// <summary>Configura el rayo. Si no se da objetivo, busca al jugador local.</summary>
         public void Configure(IArenaCombatDirector director, Transform target,
@@ -77,11 +78,20 @@ namespace Caos.Dungeon
                 return;
             }
 
-            if (_target == null)
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            Transform local = player != null ? player.transform : null;
+            if (local == null)
             {
-                PlayerController player = FindFirstObjectByType<PlayerController>();
-                _target = player != null ? player.transform : null;
+                HideBeam();
+                return;
             }
+
+            // Con bajas, el rayo reparte su atención entre el jugador local y
+            // los avatares remotos; el proyectil sigue sin dañar a estos últimos.
+            int localKills = _director.LocalKills;
+            _target = localKills > 0
+                ? _aggro.Choose(transform, local, localKills, Time.time) ?? local
+                : local;
             if (_target == null)
             {
                 HideBeam();
