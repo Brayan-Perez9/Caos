@@ -19,6 +19,7 @@ namespace Caos.UI
         const string Repo = "Brayan-Perez9/Caos";
         const string ReleaseApi = "https://api.github.com/repos/" + Repo + "/releases/latest";
         const string DownloadUrl = "https://github.com/" + Repo + "/releases/latest/download/Caos-Windows.zip";
+        const string ShareUrl = "https://github.com/" + Repo + "/releases/latest";
         const string VersionFile = "caos-version.txt";
         const string ZipName = "CaosUpdate.zip";
 
@@ -37,6 +38,8 @@ namespace Caos.UI
         bool _dismissed;
         bool _panelLogged;
         float _progress;
+        string _shareNotice = string.Empty;
+        float _shareNoticeUntil;
 
         GUIStyle _titleStyle;
         GUIStyle _textStyle;
@@ -266,15 +269,25 @@ namespace Caos.UI
 
             EnsureStyles();
 
-            float buttonWidth = 190f;
+            float buttonWidth = Mathf.Min(200f, (Screen.width - 50f) * 0.5f);
             var downloadRect = new Rect(Screen.width - buttonWidth - 20f, 20f, buttonWidth, 34f);
+            var shareRect = new Rect(downloadRect.x - buttonWidth - 10f, 20f,
+                buttonWidth, 34f);
+
             if (GUI.Button(downloadRect, "DESCARGAR ZIP", _buttonStyle))
                 Application.OpenURL(DownloadUrl);
 
+            if (GUI.Button(shareRect, "COPIAR ENLACE", _buttonStyle))
+                CopyShareLink();
+
+            bool showingShareNotice = Time.realtimeSinceStartup < _shareNoticeUntil;
+            if (showingShareNotice)
+                GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f), _shareNotice, _smallStyle);
+
             if ((!_checking && !_busy && !_updateAvailable) || _dismissed)
             {
-                if (!_busy && !string.IsNullOrEmpty(_status))
-                    GUI.Label(new Rect(downloadRect.x - 10f, 58f, 240f, 22f), _status, _smallStyle);
+                if (!_busy && !showingShareNotice && !string.IsNullOrEmpty(_status))
+                    GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f), _status, _smallStyle);
                 return;
             }
 
@@ -286,7 +299,8 @@ namespace Caos.UI
 
             float width = Mathf.Min(390f, Screen.width - 40f);
             float height = _busy ? 190f : 186f;
-            var panel = new Rect(Screen.width - width - 20f, 64f, width, height);
+            float panelY = showingShareNotice ? 106f : 64f;
+            var panel = new Rect(Screen.width - width - 20f, panelY, width, height);
 
             GUILayout.BeginArea(panel, GUI.skin.box);
             GUILayout.Space(12f);
@@ -319,6 +333,20 @@ namespace Caos.UI
             }
 
             GUILayout.EndArea();
+        }
+
+        void CopyShareLink()
+        {
+            try
+            {
+                GUIUtility.systemCopyBuffer = ShareUrl;
+                _shareNotice = "Enlace copiado. Pégalo en un chat para enviar el juego.";
+            }
+            catch (Exception)
+            {
+                _shareNotice = "No se pudo copiar. Enlace: " + ShareUrl;
+            }
+            _shareNoticeUntil = Time.realtimeSinceStartup + 5f;
         }
 
         void EnsureStyles()
