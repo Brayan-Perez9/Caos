@@ -63,6 +63,8 @@ namespace Caos.Player
             "Ninguno",
             "Mono",
             "Pororo",
+            "Panda",
+            "Pollito",
         };
     }
 }

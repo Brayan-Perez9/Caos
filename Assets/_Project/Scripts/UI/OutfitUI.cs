@@ -18,11 +18,13 @@ namespace Caos.UI
         public const int TabBody = 5;
         public const int TabCostume = 6;
         public const int TabShop = 7;
-        public const int TabCount = 8;
+        public const int TabCharacter = 8;
+        public const int TabCount = 9;
 
         static readonly string[] TabNames =
         {
             "COLOR", "GORROS", "CAMISAS", "PANTALON", "ROSTRO", "CUERPO", "ATUENDO", "TIENDA",
+            "PERSONAJE",
         };
 
         static GUIStyle _tabStyle;
@@ -35,58 +37,7 @@ namespace Caos.UI
         static GUIStyle _shopBigButtonStyle;
         static string _shopMessage = "";
         static float _shopMessageUntil;
-        static bool _lobbyShopLogged;
         static readonly Color Selected = new Color32(255, 214, 96, 255);
-
-        /// <summary>
-        /// Tienda compacta que se muestra directamente en el lobby (fuera de la
-        /// escena de personalización). Ofrece tres skins del catálogo sin tocar
-        /// sus índices: el clásico y las dos primeras opciones de pago.
-        /// </summary>
-        public static void DrawLobbyShop(Rect area, CharacterCustomization character)
-        {
-            EnsureStyles();
-
-            if (!_lobbyShopLogged)
-            {
-                Debug.Log("[Caos] Tienda exterior del lobby: 3 skins");
-                _lobbyShopLogged = true;
-            }
-
-            bool compact = area.height < 200f;
-
-            GUI.Label(new Rect(area.x, area.y, area.width, 22f),
-                compact ? $"TIENDA · MONEDAS: {CaosProfile.Coins}" : "TIENDA DEL LOBBY",
-                _hintStyle);
-            if (!compact)
-                GUI.Label(new Rect(area.x, area.y + 22f, area.width, 24f),
-                    $"MONEDAS: {CaosProfile.Coins}", _hintStyle);
-
-            CaosSkinDefinition[] skins = CaosSkinCatalog.Skins;
-            const int shown = 3;
-            float gap = 8f;
-            float header = compact ? 25f : 48f;
-            float cardWidth = (area.width - gap * (shown - 1)) / shown;
-            float cardHeight = area.height - header - (compact ? 6f : 4f);
-
-            for (int i = 0; i < shown && i < skins.Length; i++)
-            {
-                var card = new Rect(area.x + i * (cardWidth + gap),
-                    area.y + header, cardWidth, cardHeight);
-                DrawSkinCard(card, skins[i], character, compact);
-            }
-
-            if (Time.realtimeSinceStartup < _shopMessageUntil)
-            {
-                Color before = GUI.color;
-                GUI.color = new Color(1f, 0.86f, 0.5f, 1f);
-                var messageRect = compact
-                    ? new Rect(area.x + area.width * 0.52f, area.y, area.width * 0.48f, 22f)
-                    : new Rect(area.x, area.y + area.height - 20f, area.width, 20f);
-                GUI.Label(messageRect, _shopMessage, _hintStyle);
-                GUI.color = before;
-            }
-        }
 
         static void DrawSkinCard(Rect card, CaosSkinDefinition skin,
             CharacterCustomization character, bool compact = false)
@@ -144,14 +95,6 @@ namespace Caos.UI
             Debug.Log($"[Caos] Tienda: {skin.id} equipada");
         }
 
-        /// <summary>Acción de una de las tres skins de la tienda del lobby.</summary>
-        public static void BuyLobbySkin(int index, CharacterCustomization character)
-        {
-            CaosSkinDefinition[] skins = CaosSkinCatalog.Skins;
-            if (index < 0 || index >= 3 || index >= skins.Length) return;
-            BuyOrEquip(skins[index], character);
-        }
-
         /// <summary>Dibuja el panel dentro de <paramref name="area"/> y devuelve la pestaña activa.</summary>
         public static int Draw(Rect area, CharacterCustomization character, int tab)
         {
@@ -203,6 +146,9 @@ namespace Caos.UI
                     break;
                 case TabShop:
                     DrawShop(content, character);
+                    break;
+                case TabCharacter:
+                    DrawCharacters(content, character);
                     break;
             }
 
@@ -269,6 +215,40 @@ namespace Caos.UI
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
             };
+        }
+
+        /// <summary>Selector de los tres personajes jugables.</summary>
+        static void DrawCharacters(Rect area, CharacterCustomization character)
+        {
+            int current = CaosCharacterCatalog.Resolve(character);
+            GUI.Label(new Rect(area.x, area.y, area.width, 26f),
+                "Elige al campeón: se guarda y se replica en la partida en red", _hintStyle);
+
+            const int columns = 3;
+            const float gap = 10f;
+            float cardWidth = (area.width - gap * (columns - 1)) / columns;
+            float cardHeight = Mathf.Max(130f, area.height - 40f);
+
+            for (int i = 0; i < CaosCharacterCatalog.Count; i++)
+            {
+                var card = new Rect(area.x + i * (cardWidth + gap),
+                    area.y + 36f, cardWidth, cardHeight);
+                GUI.Box(card, GUIContent.none, _shopBigButtonStyle);
+
+                Color before = GUI.color;
+                GUI.color = i == current ? Selected : Color.white;
+                GUI.Label(new Rect(card.x + 12f, card.y + 12f, card.width - 24f, 36f),
+                    CaosCharacterCatalog.Names[i], _shopNameStyle);
+                GUI.color = before;
+
+                GUI.Label(new Rect(card.x + 12f, card.y + 56f, card.width - 24f, 62f),
+                    CaosCharacterCatalog.Descriptions[i], _hintStyle);
+
+                if (GUI.Button(new Rect(card.x + 12f, card.y + card.height - 40f,
+                        card.width - 24f, 30f), i == current ? "ACTUAL" : "ELEGIR",
+                        _optionStyle))
+                    CaosCharacterCatalog.Apply(i, character);
+            }
         }
 
         static void DrawShop(Rect area, CharacterCustomization character)

@@ -119,12 +119,6 @@ namespace Caos.UI
 
             if (keyboard != null)
             {
-                if (keyboard.digit1Key.wasPressedThisFrame)
-                    OutfitUI.BuyLobbySkin(0, _previewCustomization);
-                if (keyboard.digit2Key.wasPressedThisFrame)
-                    OutfitUI.BuyLobbySkin(1, _previewCustomization);
-                if (keyboard.digit3Key.wasPressedThisFrame)
-                    OutfitUI.BuyLobbySkin(2, _previewCustomization);
                 if (keyboard.tKey.wasPressedThisFrame)
                     Activate(OptionShop);
                 if (keyboard.zKey.wasPressedThisFrame)
@@ -165,8 +159,8 @@ namespace Caos.UI
             switch (option)
             {
                 case OptionDungeon:
-                    Go("Dungeon", "Preparando la mazmorra...", "Generando el caos...",
-                        CaosFrontendArt.Slot.Dungeon);
+                    Go(CaosShell.DungeonSelectScene, "Eligiendo la mazmorra...",
+                        "Abriendo el mapa del caos...", CaosFrontendArt.Slot.Dungeon);
                     break;
                 case OptionArena:
                     Go("ArenaCaos", "Preparando las arenas...", "Calentando a los campeones...",
@@ -236,7 +230,7 @@ namespace Caos.UI
                 DrawCard(OptionDungeon, new Rect(980f, 224f, 880f, 150f),
                     CaosFrontendArt.Get(CaosFrontendArt.Slot.Dungeon), CaosShellUI.Violet,
                     "MODO 01", "MAZMORRA",
-                    "Salas conectadas, recompensas y un guardián distinto en cada partida.",
+                    "Elige entre cuatro mazmorras, cada una con sus propios enemigos.",
                     mouse, styles);
                 DrawCard(OptionArena, new Rect(980f, 386f, 880f, 150f),
                     CaosFrontendArt.Get(CaosFrontendArt.Slot.Arena), CaosShellUI.Coral,
@@ -244,26 +238,21 @@ namespace Caos.UI
                     "Oleadas, jefes y caos directo con la arena que ya conoces.",
                     mouse, styles);
 
-                // Apartado de tienda: compras rápidas a la izquierda y botón
-                // TIENDA a la derecha para entrar en el módulo completo.
+                // Apartado de tienda: un único botón abre el módulo completo.
                 var shopPanel = new Rect(980f, 548f, 880f, 118f);
                 CaosShellUI.DrawRect(shopPanel, new Color(0.02f, 0.04f, 0.09f, 0.9f));
                 CaosShellUI.DrawOutline(shopPanel, CaosShellUI.Cyan, 3f);
-                OutfitUI.DrawLobbyShop(
-                    new Rect(shopPanel.x + 12f, shopPanel.y + 8f,
-                        600f, shopPanel.height - 16f),
-                    _previewCustomization);
 
-                var shopButton = new Rect(shopPanel.x + shopPanel.width - 244f,
-                    shopPanel.y + 30f, 232f, 58f);
+                var shopButton = new Rect(shopPanel.x + 274f,
+                    shopPanel.y + 24f, 332f, 58f);
                 if (shopButton.Contains(mouse)) _focus = OptionShop;
                 if (GUI.Button(shopButton, "Tienda", styles.Button))
                     Activate(OptionShop);
                 if (_focus == OptionShop)
                     CaosShellUI.DrawOutline(shopButton, CaosShellUI.Gold, 4f);
-                GUI.Label(new Rect(shopButton.x, shopButton.y + 62f,
-                        shopButton.width, 22f),
-                    "T o Y · módulo completo", styles.Kicker);
+                GUI.Label(new Rect(shopPanel.x, shopPanel.y + 88f,
+                        shopPanel.width, 22f),
+                    "T o Y · abre la tienda de skins", styles.Kicker);
 
                 // Arma inicial: se elige aquí y se ve en la mano del retrato.
                 var weaponPanel = new Rect(28f, 838f, 500f, 122f);
@@ -296,7 +285,7 @@ namespace Caos.UI
                     CaosShellUI.DrawOutline(multiplayerButton, CaosShellUI.Coral, 4f);
 
                 GUI.Label(new Rect(832f, 930f, 940f, 30f),
-                    "Flechas/WASD + ENTER · T/Y: tienda · 1/2/3: compra rápida · Mando: cruceta + A/Y",
+                    "Flechas/WASD + ENTER · T/Y: tienda · Ratón: clic · Mando: cruceta + A/Y",
                     styles.Kicker);
 
                 GUI.Label(new Rect(40f, 960f, 420f, 40f), "TU CAMPEÓN", styles.Kicker);

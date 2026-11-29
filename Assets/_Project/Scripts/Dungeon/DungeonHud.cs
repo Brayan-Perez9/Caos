@@ -76,7 +76,7 @@ namespace Caos.Dungeon
             float y = panel.y + S(10f, scale);
 
             GUI.Label(new Rect(x, y, width, S(24f, scale)),
-                $"MAZMORRA · SALA {_director.CurrentRoomNumber}/{_director.TotalRooms} · " +
+                $"{_director.Variant.Name} · SALA {_director.CurrentRoomNumber}/{_director.TotalRooms} · " +
                 $"{DungeonWorld.ZoneLabel(_director.CurrentRoomNumber - 1, _director.TotalRooms)} · " +
                 $"SEMILLA {_director.Seed}", _smallStyle);
             y += S(26f, scale);

@@ -27,6 +27,8 @@ namespace Caos.Dungeon
         [SerializeField] float fireInterval = 0.24f;
 
         DungeonDirector _director;
+        DungeonVariantProfile Profile => _director != null
+            ? _director.Variant : DungeonVariants.Get(DungeonVariants.Classic);
         PlayerController _player;
         ChaosHealth _health;
         DungeonRunState _state;
@@ -373,8 +375,12 @@ namespace Caos.Dungeon
         public ArenaMonster SpawnMonster(Vector3 position, float hitPoints,
             float speed, float damage)
         {
-            int shape = Random.Range(0, 4);
-            return SpawnMonster(position, hitPoints, speed, damage, shape, ShapeAccent(shape));
+            DungeonVariantProfile profile = Profile;
+            int shape = profile.Shapes[Random.Range(0, profile.Shapes.Length)];
+            return SpawnMonster(position,
+                hitPoints * profile.HealthMultiplier,
+                speed * profile.SpeedMultiplier,
+                damage * profile.DamageMultiplier, shape, profile.Accent);
         }
 
         ArenaMonster SpawnMonster(Vector3 position, float hitPoints,
@@ -396,7 +402,8 @@ namespace Caos.Dungeon
 
             ArenaJuice.Current.Spawn(go.transform.position);
             ArenaJuice.Current.Punch(go.transform, 1.2f);
-            Debug.Log($"[Caos] Forma de monstruo: {go.name} tipo={shape} HP={hitPoints:0}");
+            Debug.Log($"[Caos] Forma de monstruo: {go.name} tipo={shape} HP={hitPoints:0} " +
+                $"mazmorra={Profile.Name}");
             return monster;
         }
 
@@ -422,71 +429,72 @@ namespace Caos.Dungeon
         public ArenaMonster SpawnVariant(Vector3 position, DungeonEnemyKind kind,
             float hitPoints, float speed, float damage)
         {
+            DungeonVariantProfile profile = Profile;
             int shape;
             Color accent;
             if (kind == DungeonEnemyKind.Lanzador)
             {
-                shape = 2;      // alto y estrecho; el rayo sale de una cresta
-                accent = DungeonPalette.UiCyan;
+                // Cada mazmorra tiene su propio lanzador y su propio color.
+                shape = profile.CasterShape;
+                accent = profile.CasterAccent;
             }
-            else if (kind == DungeonEnemyKind.Elite)
+            else if (kind == DungeonEnemyKind.Elite || kind == DungeonEnemyKind.Superboss)
             {
-                shape = 1;      // tanque ancho con hombreras
-                accent = DungeonPalette.UiViolet;
-            }
-            else if (kind == DungeonEnemyKind.Superboss)
-            {
-                shape = 1;
-                accent = DungeonPalette.UiCoral;
+                shape = profile.EliteShape;
+                accent = profile.EliteAccent;
             }
             else
             {
-                shape = Random.Range(0, 4);
-                accent = ShapeAccent(shape);
+                shape = profile.Shapes[Random.Range(0, profile.Shapes.Length)];
+                accent = profile.Accent;
             }
+
+            float health = hitPoints * profile.HealthMultiplier;
+            float moveSpeed = speed * profile.SpeedMultiplier;
+            float baseDamage = damage * profile.DamageMultiplier;
 
             // Cada variante reparte el daño de forma distinta: el lanzador
             // apenas pega en cuerpo a cuerpo pero su rayo es letal; el élite
             // es un tanque de melé con un rayo secundario; el normal no lanza.
-            float meleeDamage = damage;
+            float meleeDamage = baseDamage;
             float rayDamage = 0f;
             float rayInterval = 0f;
             float raySpeed = 0f;
 
             if (kind == DungeonEnemyKind.Lanzador)
             {
-                meleeDamage = damage * 0.65f;
-                rayDamage = damage * 2.1f;
-                rayInterval = 2.6f;
+                meleeDamage = baseDamage * 0.65f;
+                rayDamage = baseDamage * 2.1f;
+                rayInterval = profile.CasterInterval;
                 raySpeed = 30f;
             }
             else if (kind == DungeonEnemyKind.Elite)
             {
-                meleeDamage = damage * 2.2f;
-                rayDamage = damage * 0.9f;
-                rayInterval = 5.2f;
+                meleeDamage = baseDamage * 2.2f;
+                rayDamage = baseDamage * 0.9f;
+                rayInterval = profile.CasterInterval * 2f;
                 raySpeed = 25f;
             }
 
-            ArenaMonster monster = SpawnMonster(position, hitPoints, speed,
+            ArenaMonster monster = SpawnMonster(position, health, moveSpeed,
                 meleeDamage, shape, accent);
             if (monster == null) return null;
 
             if (kind == DungeonEnemyKind.Lanzador)
             {
-                monster.name = "DungeonLanzador";
+                monster.name = "DungeonLanzador_" + profile.Name;
                 monster.transform.localScale = new Vector3(0.88f, 0.96f, 0.88f);
-                AttachCaster(monster.gameObject, rayInterval, rayDamage, raySpeed, DungeonPalette.UiCyan);
+                AttachCaster(monster.gameObject, rayInterval, rayDamage, raySpeed, accent);
             }
             else if (kind == DungeonEnemyKind.Elite)
             {
-                monster.name = "DungeonElite";
+                monster.name = "DungeonElite_" + profile.Name;
                 monster.transform.localScale = new Vector3(1.18f, 1.28f, 1.18f);
-                AttachCaster(monster.gameObject, rayInterval, rayDamage, raySpeed, DungeonPalette.UiViolet);
+                AttachCaster(monster.gameObject, rayInterval, rayDamage, raySpeed, accent);
             }
 
-            Debug.Log($"[Caos] Enemigo variante: {monster.name} HP={hitPoints:0} " +
-                $"melé={meleeDamage:0} rayo={rayDamage:0}");
+            Debug.Log($"[Caos] Enemigo variante: {monster.name} HP={health:0} " +
+                $"melé={meleeDamage:0} rayo={rayDamage:0} mazmorra={profile.Name}");
             return monster;
         }
 
@@ -500,23 +508,32 @@ namespace Caos.Dungeon
         public ArenaBoss SpawnBoss(Vector3 position, ArenaBossKind kind, int index,
             float hitPoints, float speed, float damage)
         {
+            DungeonVariantProfile profile = Profile;
+            float health = hitPoints * profile.HealthMultiplier;
+            float bossSpeed = speed * profile.SpeedMultiplier;
+            float bossDamage = damage * profile.DamageMultiplier;
+            Color accent = profile.Id == DungeonVariants.Classic
+                ? BossAccent(kind) : profile.Accent;
+
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            go.name = "DungeonBoss_" + index + "_" + kind;
+            go.name = "DungeonBoss_" + index + "_" + kind + "_" + profile.Name;
             go.transform.position = position;
             go.transform.localScale = new Vector3(1.3f, 1.2f, 1.3f);
 
-            var health = go.AddComponent<ChaosHealth>();
-            health.Configure(hitPoints, false);
+            var healthComponent = go.AddComponent<ChaosHealth>();
+            healthComponent.Configure(health, false);
 
             var boss = go.AddComponent<ArenaBoss>();
-            boss.Configure(speed, damage, (IArenaCombatDirector)this, kind, index,
-                0, BossAccent(kind));
+            boss.Configure(bossSpeed, bossDamage, (IArenaCombatDirector)this, kind, index,
+                0, accent);
             _bosses.Add(boss);
             Track(go, 0f);
 
             ArenaAudio.Play(ArenaAudio.Sound.Boss, position, 0.9f);
             ArenaJuice.Current.AddTrauma(0.5f);
             ArenaJuice.Current.Spawn(position, true);
+            Debug.Log($"[Caos] Jefe de mazmorra: {go.name} HP={health:0} " +
+                $"mazmorra={profile.Name}");
             return boss;
         }
 
@@ -530,12 +547,15 @@ namespace Caos.Dungeon
             ArenaBoss boss = SpawnBoss(position, kind, index, hitPoints, speed, damage);
             if (boss == null) return null;
 
-            boss.name = "DungeonSuperboss_" + kind;
+            DungeonVariantProfile profile = Profile;
+            boss.name = "DungeonSuperboss_" + kind + "_" + profile.Name;
             boss.transform.localScale = new Vector3(1.8f, 1.7f, 1.8f);
-            boss.SetVisualShape(1, DungeonPalette.UiCoral);
-            AttachCaster(boss.gameObject, 2.6f, damage * 0.55f, 30f, DungeonPalette.UiCoral);
+            boss.SetVisualShape(1, profile.Accent);
+            AttachCaster(boss.gameObject, profile.CasterInterval,
+                damage * profile.DamageMultiplier * 0.55f, 30f, profile.Accent);
             ArenaJuice.Current.AddTrauma(0.4f);
-            Debug.Log($"[Caos] SUPERJEFE invocado: {kind} HP={hitPoints:0} daño={damage:0}");
+            Debug.Log($"[Caos] SUPERJEFE invocado: {kind} HP={hitPoints:0} " +
+                $"daño={damage:0} mazmorra={profile.Name}");
             return boss;
         }
 

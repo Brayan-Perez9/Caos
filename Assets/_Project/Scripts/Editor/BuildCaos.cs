@@ -137,6 +137,12 @@ namespace Caos.EditorTools
                 Debug.Log("[Caos] La mazmorra no existe; creando Dungeon…");
                 DungeonSceneBuilder.CreateDungeonSceneInternal();
             }
+
+            if (!File.Exists(DungeonSelectSceneBuilder.ScenePath))
+            {
+                Debug.Log("[Caos] El selector de mazmorras no existe; creando DungeonSelect…");
+                DungeonSelectSceneBuilder.CreateDungeonSelectSceneInternal();
+            }
         }
 
         /// <summary>
@@ -151,6 +157,7 @@ namespace Caos.EditorTools
             FrontendLobbySceneBuilder.CreateFrontendLobbySceneInternal();
             CustomizeSceneBuilder.CreateCustomizeSceneInternal();
             ShopSceneBuilder.CreateShopSceneInternal();
+            DungeonSelectSceneBuilder.CreateDungeonSelectSceneInternal();
         }
 
         static void ConfigureScenes()
@@ -163,6 +170,7 @@ namespace Caos.EditorTools
                 new EditorBuildSettingsScene(FrontendLobbySceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(CustomizeSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ShopSceneBuilder.ScenePath, true),
+                new EditorBuildSettingsScene(DungeonSelectSceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(LobbySceneBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ChaosExpressBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ArenaSceneBuilder.ScenePath, true),

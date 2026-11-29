@@ -14,6 +14,7 @@ namespace Caos.UI
         public const string LobbyScene = "FrontendLobby";
         public const string CustomizeScene = "Customize";
         public const string ShopScene = "Shop";
+        public const string DungeonSelectScene = "DungeonSelect";
         public const string MultiplayerScene = "Lobby";
 
         public static bool IsShellScene
@@ -22,7 +23,8 @@ namespace Caos.UI
             {
                 string name = SceneManager.GetActiveScene().name;
                 return name == MenuScene || name == LoadingScene ||
-                       name == LobbyScene || name == CustomizeScene || name == ShopScene;
+                       name == LobbyScene || name == CustomizeScene || name == ShopScene ||
+                       name == DungeonSelectScene;
             }
         }
 

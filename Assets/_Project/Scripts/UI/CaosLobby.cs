@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using Caos.Dungeon;
 using Caos.Maps;
 using Caos.Net;
 using Caos.Player;
@@ -75,6 +76,13 @@ namespace Caos.UI
             {
                 if (keyboard.zKey.wasPressedThisFrame) SelectWeapon(ArenaWeaponKind.Espada);
                 if (keyboard.xKey.wasPressedThisFrame) SelectWeapon(ArenaWeaponKind.Pistola);
+                if (_peer != null && _peer.IsHost)
+                {
+                    if (keyboard.digit1Key.wasPressedThisFrame) SelectDungeonVariant(0);
+                    if (keyboard.digit2Key.wasPressedThisFrame) SelectDungeonVariant(1);
+                    if (keyboard.digit3Key.wasPressedThisFrame) SelectDungeonVariant(2);
+                    if (keyboard.digit4Key.wasPressedThisFrame) SelectDungeonVariant(3);
+                }
             }
 
             var gamepad = Gamepad.current;
@@ -90,6 +98,13 @@ namespace Caos.UI
             if (CaosLoadout.StartingWeapon == kind) return;
             CaosLoadout.StartingWeapon = kind;
             Debug.Log($"[Caos] Arma inicial elegida en la sala: {kind}");
+        }
+
+        void SelectDungeonVariant(int id)
+        {
+            if (CaosSession.DungeonVariant == id) return;
+            CaosSession.DungeonVariant = id;
+            Debug.Log($"[Caos] Mazmorra elegida en la sala: {DungeonVariants.Get(id).Name}");
         }
 
         void OnMessage(CaosMessageKind kind, string payload, string from)
@@ -191,9 +206,14 @@ namespace Caos.UI
         {
             if (!_peer.IsHost) return;
             _started = true;
-            int seed = System.Environment.TickCount;
+            // La variante viaja dentro de la semilla: el mensaje DungeonStart
+            // sigue llevando los mismos dos campos (semilla y nombre).
+            int seed = DungeonVariants.Pack(CaosSession.DungeonVariant,
+                System.Environment.TickCount);
             CaosSession.Prepare(true, _name);
             CaosSession.DungeonSeed = seed;
+            Debug.Log($"[Caos] Iniciando {DungeonVariants.Get(CaosSession.DungeonVariant).Name} " +
+                $"con semilla empaquetada {seed}");
             _peer.Broadcast(CaosMessageKind.DungeonStart,
                 CaosNetMessages.Join(seed.ToString(), _name));
             LoadScene(DungeonSceneName, "Preparando la mazmorra...",
@@ -244,6 +264,23 @@ namespace Caos.UI
                 SelectWeapon(ArenaWeaponKind.Pistola);
             GUI.Label(new Rect(x + 456f, y, width - 456f, 32f), "Z / X", _smallStyle);
             y += 40f;
+
+            // La mazmorra también se elige aquí para las partidas con amigos.
+            GUI.Label(new Rect(x, y, 100f, 32f), "MAZMORRA", _labelStyle);
+            bool enabledBefore = GUI.enabled;
+            GUI.enabled = _peer.IsHost;
+            for (int i = 0; i < DungeonVariants.Count; i++)
+            {
+                string label = CaosSession.DungeonVariant == i
+                    ? "▶ " + DungeonVariants.All[i].ShortName
+                    : DungeonVariants.All[i].ShortName;
+                if (GUI.Button(new Rect(x + 104f + i * 134f, y, 130f, 32f),
+                        label, _buttonStyle))
+                    SelectDungeonVariant(i);
+            }
+            GUI.enabled = enabledBefore;
+            GUI.Label(new Rect(x + 644f, y, 56f, 32f), "1-4", _smallStyle);
+            y += 44f;
 
             if (GUI.Button(new Rect(x, y, 200f, 42f), "CREAR SALA", _buttonStyle)) CreateRoom();
 

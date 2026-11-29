@@ -254,17 +254,23 @@ namespace Caos.Player
             }
         }
 
+        bool IsPanda => _costumeIndex == CaosCharacterCatalog.PandaCostume;
+        bool IsChick => _costumeIndex == CaosCharacterCatalog.ChickCostume;
+
         /// <summary>
         /// Cuerpo estándar: pelaje oscuro y panza clara, como el personaje de
-        /// referencia. Los disfraces de panda y mono conservan su blanco.
+        /// referencia. El panda conserva su blanco y el pollito es amarillo.
         /// </summary>
-        Color EffectiveBodyColor => _costumeIndex == 0 ? StandardFur : White;
+        Color EffectiveBodyColor => _costumeIndex == 0 ? StandardFur
+            : IsChick ? ChickYellow : White;
 
-        /// <summary>Extremidades: gris oscuro en el estándar, negro en el panda.</summary>
-        Color EffectiveLimbColor => _costumeIndex == 0 ? StandardFur : Dark;
+        /// <summary>Extremidades: gris oscuro, negro en el panda, amarillo en el pollito.</summary>
+        Color EffectiveLimbColor => _costumeIndex == 0 ? StandardFur
+            : IsChick ? ChickYellow : Dark;
 
-        /// <summary>Almohadillas y dedos: un gris un poco más claro.</summary>
-        Color EffectivePawColor => _costumeIndex == 0 ? StandardPaw : EffectiveLimbColor;
+        /// <summary>Almohadillas y dedos: gris claro, negro o naranja de pico.</summary>
+        Color EffectivePawColor => _costumeIndex == 0 ? StandardPaw
+            : IsChick ? BeakOrange : EffectiveLimbColor;
 
         int EffectiveBuild => _costumeIndex == 0 ? _buildIndex : 0;
 
@@ -919,7 +925,7 @@ namespace Caos.Player
             // queda en detalles como el emblema del casco (accent).
             ApplyColorTo(_bodyMaterials, EffectiveBodyColor);
             ApplyColorTo(_furMaterials, StandardFur);
-            ApplyColorTo(_bellyMaterials, StandardBelly);
+            ApplyColorTo(_bellyMaterials, IsChick ? ChickBelly : StandardBelly);
             ApplyColorTo(_fleshMaterials, EffectiveLimbColor);
             ApplyColorTo(_accentMaterials, playerColor);
         }
@@ -1018,6 +1024,18 @@ namespace Caos.Player
                 _bodyWidth = 1.10f;
                 _headScale = 1.08f;
                 _bellyBulge = 0.28f;
+            }
+            else if (IsPanda) // Panda jugable: orejas y hocico bien visibles.
+            {
+                _bodyWidth = 1.20f;
+                _headScale = 1.10f;
+                _bellyBulge = 0.42f;
+            }
+            else if (IsChick) // Pollito: cuerpo redondo y cabeza grande para el pico.
+            {
+                _bodyWidth = 1.14f;
+                _headScale = 1.12f;
+                _bellyBulge = 0.34f;
             }
 
             // Las piernas no crecen tanto como la panza: así se siguen viendo
@@ -1622,6 +1640,32 @@ namespace Caos.Player
             }
         }
 
+        /// <summary>
+        /// Pollito jugable: pico cónico, mofletes naranjas y una pequeña cresta.
+        /// El casco y las alas se montan en BuildHat y BuildArms.
+        /// </summary>
+        void BuildChickBase()
+        {
+            float s = _headScale;
+            float front = 0.30f + (s - 1f) * 0.26f;
+
+            // CreateConeMesh apunta hacia +Y; girarlo 90° lo deja mirando al frente.
+            Cone("ChickBeak", new Vector3(0f, 1.70f, front + 0.10f * s),
+                0.115f * s, 0.24f * s, BeakOrange,
+                Quaternion.Euler(90f, 0f, 0f), 0.2f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Piece(PrimitiveType.Sphere, "ChickCheek",
+                    new Vector3(side * 0.20f * s, 1.68f, front + 0.02f * s),
+                    Vector3.one * 0.055f * s, BeakOrange, null, false, 0.3f);
+            }
+
+            Cone("ChickCrest", new Vector3(0f, 2.30f * s, -0.03f),
+                0.085f * s, 0.20f * s, ChickYellow,
+                Quaternion.Euler(-28f, 0f, 0f), 0.18f);
+        }
+
         // ---------------------------------------------------------- piernas
 
         /// <summary>
@@ -1851,10 +1895,10 @@ namespace Caos.Player
             _outfitRoot.SetParent(transform, false);
 
             BuildBodyExtras(); // pies y, si aplica, barriga / papada / mofletes
-            // El estándar es una sola malla continua; los disfraces de panda,
-            // mono y Pororo conservan orejas y hocico procedurales.
-            if (_costumeIndex != 0)
-                BuildPandaBase(_costumeIndex != 2);
+            // El estándar es una sola malla continua; panda, mono y Pororo
+            // conservan orejas y hocico. El pollito lleva pico y alas propias.
+            if (IsChick) BuildChickBase();
+            else if (_costumeIndex != 0) BuildPandaBase(_costumeIndex != 2);
 
             if (_costumeIndex == 0)
             {
@@ -1875,9 +1919,14 @@ namespace Caos.Player
                 " deform=" + _deformMeshes.Count + " jiggle=" + _jiggleParts.Count +
                 " build=" + _buildIndex + " costume=" + _costumeIndex +
                 " bulge=" + _bellyBulge + " estandar=" + (_costumeIndex == 0 ? 1 : 0) +
-                " panda=" + (_costumeIndex != 0 ? 1 : 0) + " manos=4dedos puntas=2");
+                " panda=" + (IsPanda ? 1 : 0) + " pollito=" + (IsChick ? 1 : 0) +
+                " manos=4dedos puntas=2");
             if (_costumeIndex == 0)
                 Debug.Log("[Caos] Personaje estandar: malla unica pachoncita, panza blanca y casco de aviador");
+            if (IsPanda)
+                Debug.Log("[Caos] Personaje Panda: orejas y parches negros, cuerpo blanco, sin gorro");
+            if (IsChick)
+                Debug.Log("[Caos] Personaje Pollito: pico, alas y casco de aviador");
         }
 
         static Shader _litShader;
@@ -2051,6 +2100,8 @@ namespace Caos.Player
         static readonly Color StandardFur = new Color32(74, 71, 68, 255);
         static readonly Color StandardPaw = new Color32(112, 107, 101, 255);
         static readonly Color StandardBelly = new Color32(242, 238, 229, 255);
+        static readonly Color ChickYellow = new Color32(246, 210, 92, 255);
+        static readonly Color ChickBelly = new Color32(255, 236, 168, 255);
         static readonly Color HelmetTan = new Color32(201, 172, 128, 255);
         static readonly Color HelmetTrim = new Color32(36, 33, 30, 255);
         static readonly Color HelmetMetal = new Color32(158, 152, 142, 255);
@@ -2059,12 +2110,19 @@ namespace Caos.Player
 
         void BuildHat()
         {
+            if (IsChick)
+            {
+                // El pollito siempre lleva el casco de aviador, venga el
+                // _hatIndex que venga de una skin anterior.
+                AviatorHelmet();
+                return;
+            }
             if (_costumeIndex == 2)
             {
                 PororoHat();
                 return;
             }
-            if (_costumeIndex == 1) return; // el mono lleva mechón, no sombrero
+            if (_costumeIndex == 1 || IsPanda) return; // orejas y mechón al descubierto
 
             switch (_hatIndex)
             {
@@ -2464,9 +2522,11 @@ namespace Caos.Player
             float soleY = shoeY - shoeHeight * 0.5f - soleHeight * 0.5f + 0.005f;
             var ankleOffset = new Vector3(0f, AnkleY, 0f);
             Color shoeColor = standard ? StandardFur
+                : IsChick ? BeakOrange
                 : _costumeIndex == 2 ? BeakOrange
                 : _costumeIndex == 1 ? MonkeyMuzzle : Dark;
             Color soleColor = standard ? StandardPaw
+                : IsChick ? ChickBelly
                 : _costumeIndex == 2 ? BeakOrange : White;
 
             for (int side = -1; side <= 1; side += 2)
@@ -2519,7 +2579,7 @@ namespace Caos.Player
             float lowerLength = standard ? 0.13f : (mega ? 0.10f : 0.11f);
             float elbowDrop = upperLength * 2f;
             Color armColor = standard ? StandardFur : EffectiveLimbColor;
-            Color pawColor = standard ? StandardPaw : EffectiveLimbColor;
+            Color pawColor = standard ? StandardPaw : EffectivePawColor;
 
             for (int side = -1; side <= 1; side += 2)
             {
@@ -2552,6 +2612,14 @@ namespace Caos.Player
                     new Vector3(radius * 0.92f, lowerLength, radius * 0.92f),
                     armColor, tilt, true, 0.25f);
                 AttachToPivot(forearm, elbow, elbowOffset);
+
+                if (IsChick)
+                {
+                    PivotPiece(PrimitiveType.Sphere, "ChickWing", shoulder,
+                        new Vector3(0f, -upperLength * 1.2f, 0f),
+                        new Vector3(radius * 1.7f, upperLength * 2.7f, radius * 0.85f),
+                        ChickYellow, true, tilt, 0.18f);
+                }
 
                 // La mano deja de ser una esfera rígida: muñeca, palma, cuatro
                 // dedos con dos falanges y pulgar, todos procedurales. El
@@ -2889,6 +2957,11 @@ namespace Caos.Player
             if (_costumeIndex == 2)
             {
                 BuildPororoFace();
+                return;
+            }
+            if (IsChick)
+            {
+                BuildEyes(false, 0.02f);
                 return;
             }
 

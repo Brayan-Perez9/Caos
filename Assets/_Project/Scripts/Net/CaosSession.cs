@@ -11,12 +11,16 @@ namespace Caos.Net
         /// <summary>Semilla de la mazmorra; 0 significa «elegir una nueva».</summary>
         public static int DungeonSeed;
 
+        /// <summary>Mazmorra elegida en el selector. La red solo ve la semilla empaquetada.</summary>
+        public static int DungeonVariant;
+
         public static void ResetForMenu()
         {
             NetworkGame = false;
             IsHost = false;
             RoomCode = string.Empty;
             DungeonSeed = 0;
+            DungeonVariant = 0;
         }
 
         public static void Prepare(bool host, string name)

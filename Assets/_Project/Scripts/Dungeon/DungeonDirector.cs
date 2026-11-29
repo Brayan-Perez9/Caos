@@ -40,6 +40,7 @@ namespace Caos.Dungeon
         int _currentIndex;
         int _pendingRoomIndex = -1;
         int _seed;
+        int _variantId;
         bool _finished;
         bool _victory;
         bool _transition;
@@ -73,6 +74,8 @@ namespace Caos.Dungeon
         public int CurrentRoomNumber => _currentIndex + 1;
         public int TotalRooms => _rooms != null ? _rooms.Length : 0;
         public int Seed => _seed;
+        public int VariantId => _variantId;
+        public DungeonVariantProfile Variant => DungeonVariants.Get(_variantId);
 
         public DungeonRoom CurrentRoom => _rooms != null && _currentIndex >= 0
             && _currentIndex < _rooms.Length ? _rooms[_currentIndex] : null;
@@ -93,21 +96,25 @@ namespace Caos.Dungeon
             config.ApplyDefaults();
 
             // En partida en red el anfitrión reparte la semilla del lobby.
-            int seed = CaosSession.DungeonSeed != 0 ? CaosSession.DungeonSeed
+            // El id de mazmorra viaja dentro de ese mismo int; sin red se toma
+            // la elección local del selector previo.
+            int packedSeed = CaosSession.DungeonSeed != 0 ? CaosSession.DungeonSeed
                 : seedOverride >= 0 ? seedOverride : config.seed;
+            DungeonVariants.Unpack(packedSeed, out int variantId, out int seed);
+            if (CaosSession.DungeonSeed == 0) variantId = CaosSession.DungeonVariant;
+            _variantId = variantId;
             _seed = seed;
             _rng = new System.Random(seed);
             _state = new DungeonRunState();
+            Debug.Log($"[Caos] Mazmorra activa: {Variant.Name} · semilla={seed} " +
+                $"· enemigos={Variant.Enemies}");
 
-            // El guardián final sale del pool de jefes de Arena; la elección
-            // depende de la semilla para que la partida sea reproducible.
+            // El guardián final sale del pool de la mazmorra elegida; la
+            // elección depende de la semilla para que la partida sea reproducible.
             DungeonRoomDefinition bossDefinition = config.Find(DungeonRoomKind.Jefe);
             if (bossDefinition != null)
             {
-                ArenaBossKind[] bossPool =
-                {
-                    ArenaBossKind.Martillo, ArenaBossKind.Canion, ArenaBossKind.Tormenta
-                };
+                ArenaBossKind[] bossPool = Variant.Bosses;
                 var bossRng = new System.Random(unchecked(seed ^ 0x4a6b2c));
                 bossDefinition.bossKind = bossPool[bossRng.Next(bossPool.Length)];
             }

@@ -11,7 +11,7 @@ namespace Caos.Dungeon
 
         protected override void OnBegin()
         {
-            Director.ShowBanner("MAZMORRA DEL CAOS — " + Title, 3f);
+            Director.ShowBanner(Director.Variant.Name + " — " + Title, 3f);
 
             Vector3 coinPosition = Center + Vector3.right * 3f
                 + Vector3.forward * 2f + Vector3.up * 0.9f;
