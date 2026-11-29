@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Net;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using Caos.Dungeon;
 using Caos.Maps;
@@ -11,8 +14,9 @@ using Caos.Player;
 namespace Caos.UI
 {
     /// <summary>
-    /// Lobby de la sala: CREAR SALA genera un código CAOS-XXXXXXXXXX para dar
-    /// al amigo; UNIRSE usa ese código. El host decide cuándo arranca la misión.
+    /// Lobby de la sala: CREAR SALA genera un código CAOS-XXXXXXXXXX para la
+    /// LAN y muestra además IP pública:PUERTO para Internet. UNIRSE acepta
+    /// código, IP:PUERTO o DDNS:PUERTO. El host decide cuándo arranca la misión.
     /// </summary>
     public class CaosLobby : MonoBehaviour
     {
@@ -25,6 +29,10 @@ namespace Caos.UI
         string _name = "Jugador";
         string _status = "Crea una sala o escribe el código/IP de tu amigo.";
         string _chatText = string.Empty;
+        string _publicIp = string.Empty;
+        string _publicStatus = "IP pública: no consultada.";
+        string _outsidePortText = "7777";
+        bool _fetchingPublicIp;
         readonly List<string> _chat = new List<string>();
         bool _started;
         bool _autoStart;
@@ -167,9 +175,11 @@ namespace Caos.UI
             if (_peer.StartHost(out string error))
             {
                 _peer.DisplayName = _name;
-                _status = "Sala creada. Da este código a tu amigo.";
+                _outsidePortText = _peer.Port.ToString();
+                _status = "Sala creada. Código para LAN; para Internet usa IP pública:PUERTO.";
                 _chat.Add("Sala creada. Esperando invitados…");
                 Debug.Log($"[Caos] Código de sala: {CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port)}");
+                StartCoroutine(FetchPublicIp());
             }
             else
             {
@@ -190,6 +200,56 @@ namespace Caos.UI
                 _status = $"No se pudo entrar en {host}:{port}. {error}";
                 Debug.LogWarning($"[Caos] Fallo al unirse a {host}:{port}: {error}");
             }
+        }
+
+        IEnumerator FetchPublicIp()
+        {
+            if (_fetchingPublicIp) yield break;
+            _fetchingPublicIp = true;
+            _publicStatus = "Consultando IP pública…";
+
+            using (var request = UnityWebRequest.Get("https://api.ipify.org?format=text"))
+            {
+                request.timeout = 8;
+                var operation = request.SendWebRequest();
+                while (!operation.isDone) yield return null;
+
+                if (request.result == UnityWebRequest.Result.Success &&
+                    IPAddress.TryParse(request.downloadHandler.text.Trim(), out var address) &&
+                    address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                {
+                    _publicIp = address.ToString();
+                    _publicStatus = "IP pública lista.";
+                    Debug.Log($"[Caos] IP pública del anfitrión: {_publicIp}");
+                }
+                else
+                {
+                    _publicStatus = "No se pudo consultar. Usesela en una web o escribe la IP.";
+                }
+            }
+
+            _fetchingPublicIp = false;
+        }
+
+        int OutsidePort()
+        {
+            return int.TryParse(_outsidePortText, out int value) && value >= 1 && value <= 65535
+                ? value
+                : _peer != null ? _peer.Port : 7777;
+        }
+
+        string InternetEndpoint()
+        {
+            string ip = string.IsNullOrEmpty(_publicIp) ? "<IP pública>" : _publicIp;
+            return ip + ":" + OutsidePort();
+        }
+
+        void CopyInternetEndpoint()
+        {
+            GUIUtility.systemCopyBuffer = InternetEndpoint() +
+                "\n(El anfitrión debe abrir TCP " + OutsidePort() +
+                " en su router; el código CAOS-... solo sirve en LAN.)";
+            _status = "Datos de Internet copiados: pégalos en el chat de tu amigo.";
         }
 
         void StartMission()
@@ -301,7 +361,7 @@ namespace Caos.UI
                 if (GUI.Button(new Rect(x + width - 190f, y, 190f, 42f), "UNIRSE"))
                 {
                     if (CaosRoomCode.TryParse(_joinText, out string host, out int port)) Join(host, port);
-                    else _status = "Dato no válido. Usa CAOS-XXXXXXXXXX o IP:PUERTO (ej. 192.168.1.5:7777).";
+                    else _status = "Dato no válido. Usa CAOS-XXXXXXXXXX, IP:PUERTO o DDNS:PUERTO (ej. 192.168.1.5:7777).";
                 }
             }
             y += 54f;
@@ -319,13 +379,33 @@ namespace Caos.UI
                     list += addresses[i] + ":" + _peer.Port;
                 }
 
-                GUI.Label(new Rect(x, y, width, 42f),
-                    $"IP del anfitrión: {list}", _smallStyle);
-                y += 42f;
+                GUI.Label(new Rect(x, y, width, 34f), $"IP LAN: {list}", _smallStyle);
+                y += 32f;
+
+                GUI.Label(new Rect(x, y, width, 34f),
+                    $"INTERNET: {InternetEndpoint()} · {_publicStatus}", _smallStyle);
+                y += 34f;
+
+                if (GUI.Button(new Rect(x, y, 150f, 30f), "IP PÚBLICA") &&
+                    !_fetchingPublicIp)
+                    StartCoroutine(FetchPublicIp());
+                GUI.Label(new Rect(x + 158f, y, 80f, 30f), "PUERTO", _labelStyle);
+                _outsidePortText = GUI.TextField(new Rect(x + 238f, y, 76f, 30f),
+                    _outsidePortText, 5);
+                if (GUI.Button(new Rect(x + 324f, y, 180f, 30f), "COPIAR INTERNET"))
+                    CopyInternetEndpoint();
+                y += 36f;
+            }
+            else
+            {
+                GUI.Label(new Rect(x, y, width, 28f),
+                    "En Internet usa IP pública:PUERTO o DDNS:PUERTO; el anfitrión debe abrir ese TCP.",
+                    _smallStyle);
+                y += 30f;
             }
 
             GUI.Label(new Rect(x, y, width, 28f),
-                "Hasta 4 jugadores. Si falla, usa IP:PUERTO y permite Caos.exe en el firewall.",
+                "Hasta 4 jugadores. En LAN permite Caos.exe en el firewall.",
                 _smallStyle);
             y += 30f;
 

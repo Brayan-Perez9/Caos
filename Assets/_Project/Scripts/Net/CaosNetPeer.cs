@@ -30,6 +30,7 @@ namespace Caos.Net
         public static CaosNetPeer Instance { get; private set; }
 
         [SerializeField] int port = 7777;
+        int _defaultPort;
 
         readonly ConcurrentQueue<Incoming> _incoming = new ConcurrentQueue<Incoming>();
         readonly List<Connection> _connections = new List<Connection>();
@@ -87,6 +88,7 @@ namespace Caos.Net
             }
 
             Instance = this;
+            _defaultPort = port;
             DontDestroyOnLoad(gameObject);
         }
 
@@ -113,6 +115,7 @@ namespace Caos.Net
         {
             error = string.Empty;
             Shutdown();
+            port = _defaultPort > 0 ? _defaultPort : 7777;
 
             try
             {
@@ -210,13 +213,15 @@ namespace Caos.Net
                 switch (socket.SocketErrorCode)
                 {
                     case SocketError.ConnectionRefused:
-                        return "el host rechazó la conexión (revisa IP, puerto y firewall).";
+                        return "el host fue alcanzado pero nadie escucha en ese puerto " +
+                               "(confirma CREAR SALA y el puerto abierto en su router/firewall).";
                     case SocketError.TimedOut:
                     case SocketError.HostUnreachable:
                     case SocketError.NetworkUnreachable:
-                        return "no se alcanzó al host (¿estáis en la misma red?).";
+                        return "sin respuesta: revisa IP/puerto, firewall y que el host haya " +
+                               "abierto ese TCP en su router (el juego no usa relay).";
                     case SocketError.HostNotFound:
-                        return "no se encontró la IP del host.";
+                        return "no se encontró el nombre ni la IP del host.";
                 }
             }
 
@@ -243,6 +248,7 @@ namespace Caos.Net
 
             _acceptThread = null;
             _role = Role.None;
+            port = _defaultPort > 0 ? _defaultPort : 7777;
             PeerListChanged?.Invoke(string.Empty);
         }
 

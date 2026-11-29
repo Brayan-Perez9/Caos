@@ -18,7 +18,9 @@ Extrae el ZIP en una carpeta (por ejemplo, Escritorio > Caos) y abre `Caos.exe`.
 4. Tu amigo pulsa **LOBBY MULTIJUGADOR**, escribe el código y pulsa **UNIRSE**.
 5. El anfitrión pulsa **INICIAR MISIÓN**.
 
-Los dos jugadores deben estar en la misma Wi-Fi o LAN. El código guarda la IP y el puerto; no necesita links ni servidor externo.
+**Misma Wi-Fi/LAN:** el código `CAOS-...` funciona tal cual; guarda la IP privada y el puerto. Si el firewall bloquea, permite `Caos.exe` en el anfitrión.
+
+**Redes distintas (Internet):** el código LAN no sirve. En el lobby del anfitrión pulsa **IP PÚBLICA** y **COPIAR INTERNET**: se copiará `IP:PUERTO`. El anfitrión debe abrir ese **TCP** en su router (por defecto `7777`; si el router usa otro puerto externo, cámbialo en el campo **PUERTO**). Tu amigo pega `IP:PUERTO` (o un DDNS con puerto, p. ej. `micasa.ddns.net:7777`) en el campo de unión. El juego no usa servidor relay, así que sin ese puerto abierto no hay conexión.
 
 ## Controles
 

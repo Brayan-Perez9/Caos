@@ -8,9 +8,10 @@ using UnityEngine;
 namespace Caos.Net
 {
     /// <summary>
-    /// Código de sala generado por el juego. Codifica la IP y el puerto del
-    /// host en 10 caracteres: CAOS-XXXXXXXXXX. El invitado solo escribe eso.
-    /// No necesita servidor externo: funciona en la misma LAN/Wi-Fi.
+    /// Código de sala generado por el juego. Codifica la IP privada y el puerto
+    /// del host en 10 caracteres: CAOS-XXXXXXXXXX. Ese código sirve en LAN.
+    /// Para jugar por Internet se usa directamente IP pública:PUERTO (o un
+    /// DDNS:PUERTO) y el anfitrión debe abrir ese TCP en su router.
     /// </summary>
     public static class CaosRoomCode
     {
@@ -100,21 +101,34 @@ namespace Caos.Net
 
             string original = input.Trim();
 
-            // Formato directo: 192.168.1.5:7777 o solo 192.168.1.5.
-            // Útil cuando el código apunta a otra tarjeta de red del host.
-            if (TryParseDirect(original, out host, out port)) return true;
+            // Un código nunca tiene puntos ni dos puntos. Así un DDNS como
+            // "micasa.ddns.net:7777" no se confunde con un código de 10 letras.
+            if (!original.Contains(".") && !original.Contains(":"))
+            {
+                string code = original.ToUpperInvariant()
+                    .Replace(" ", string.Empty)
+                    .Replace("-", string.Empty)
+                    .Replace("_", string.Empty);
 
-            string text = original.ToUpperInvariant()
-                .Replace(" ", string.Empty)
-                .Replace("-", string.Empty)
-                .Replace("_", string.Empty);
+                if (code.StartsWith("CAOS", StringComparison.Ordinal))
+                    code = code.Substring(4);
 
-            if (text.StartsWith("CAOS", StringComparison.Ordinal))
-                text = text.Substring(4);
-            if (text.Length != CodeLength) return false;
+                if (code.Length == CodeLength && TryDecodeCode(code, out host, out port))
+                    return true;
+            }
+
+            // Formato directo para LAN o Internet: IP:PUERTO, DDNS:PUERTO o
+            // solo IP/DDNS (usa el puerto por defecto).
+            return TryParseDirect(original, out host, out port);
+        }
+
+        static bool TryDecodeCode(string code, out string host, out int port)
+        {
+            host = string.Empty;
+            port = 7777;
 
             ulong value = 0;
-            foreach (char character in text)
+            foreach (char character in code)
             {
                 int digit = Alphabet.IndexOf(character);
                 if (digit < 0) return false;
@@ -136,20 +150,36 @@ namespace Caos.Net
             port = 7777;
             if (string.IsNullOrWhiteSpace(text)) return false;
 
-            string addressText = text;
-            int colon = text.LastIndexOf(':');
+            string addressText = text.Trim();
+            if (addressText.Contains("://"))
+                addressText = addressText.Substring(addressText.IndexOf("://", StringComparison.Ordinal) + 3);
+
+            int colon = addressText.LastIndexOf(':');
             if (colon >= 0)
             {
-                addressText = text.Substring(0, colon);
-                if (!int.TryParse(text.Substring(colon + 1), out port) ||
-                    port < 1 || port > 65535) return false;
+                string portText = addressText.Substring(colon + 1);
+                addressText = addressText.Substring(0, colon);
+                if (!int.TryParse(portText, out port) || port < 1 || port > 65535) return false;
             }
 
-            if (!IPAddress.TryParse(addressText, out var address) ||
-                address.AddressFamily != AddressFamily.InterNetwork) return false;
+            addressText = addressText.Trim().TrimEnd('.');
+            if (addressText.Length == 0 || addressText.Length > 253) return false;
 
-            host = address.ToString();
-            return true;
+            if (IPAddress.TryParse(addressText, out var address))
+            {
+                if (address.AddressFamily != AddressFamily.InterNetwork) return false;
+                host = address.ToString();
+                return true;
+            }
+
+            // DDNS / nombre de equipo: TcpClient se encarga de resolverlo.
+            if (Uri.CheckHostName(addressText) == UriHostNameType.Dns)
+            {
+                host = addressText;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>Permite abrir el juego con -code=CAOS-XXXXXXXXXX.</summary>
