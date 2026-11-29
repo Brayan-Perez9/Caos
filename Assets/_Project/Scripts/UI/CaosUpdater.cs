@@ -38,8 +38,15 @@ namespace Caos.UI
         bool _dismissed;
         bool _panelLogged;
         float _progress;
-        string _shareNotice = string.Empty;
-        float _shareNoticeUntil;
+
+        /// <summary>Enlaces usados por la pantalla de inicio del menú.</summary>
+        public static string DownloadLink => DownloadUrl;
+        public static string ShareLink => ShareUrl;
+        public static string ShareNotice => Time.realtimeSinceStartup < _shareNoticeUntil
+            ? _shareNotice
+            : string.Empty;
+        static string _shareNotice = string.Empty;
+        static float _shareNoticeUntil;
 
         GUIStyle _titleStyle;
         GUIStyle _textStyle;
@@ -269,27 +276,9 @@ namespace Caos.UI
 
             EnsureStyles();
 
-            float buttonWidth = Mathf.Min(200f, (Screen.width - 50f) * 0.5f);
-            var downloadRect = new Rect(Screen.width - buttonWidth - 20f, 20f, buttonWidth, 34f);
-            var shareRect = new Rect(downloadRect.x - buttonWidth - 10f, 20f,
-                buttonWidth, 34f);
-
-            if (GUI.Button(downloadRect, "DESCARGAR ZIP", _buttonStyle))
-                Application.OpenURL(DownloadUrl);
-
-            if (GUI.Button(shareRect, "COPIAR ENLACE", _buttonStyle))
-                CopyShareLink();
-
-            bool showingShareNotice = Time.realtimeSinceStartup < _shareNoticeUntil;
-            if (showingShareNotice)
-                GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f), _shareNotice, _smallStyle);
-
-            if ((!_checking && !_busy && !_updateAvailable) || _dismissed)
-            {
-                if (!_busy && !showingShareNotice && !string.IsNullOrEmpty(_status))
-                    GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f), _status, _smallStyle);
-                return;
-            }
+            // Los botones de descarga y compartir los dibuja CaosStartupScreen
+            // después de su portada, así no quedan tapados por el arte del menú.
+            if ((!_checking && !_busy && !_updateAvailable) || _dismissed) return;
 
             if (!_checking && !_panelLogged)
             {
@@ -299,8 +288,7 @@ namespace Caos.UI
 
             float width = Mathf.Min(390f, Screen.width - 40f);
             float height = _busy ? 190f : 186f;
-            float panelY = showingShareNotice ? 106f : 64f;
-            var panel = new Rect(Screen.width - width - 20f, panelY, width, height);
+            var panel = new Rect(Screen.width - width - 20f, 104f, width, height);
 
             GUILayout.BeginArea(panel, GUI.skin.box);
             GUILayout.Space(12f);
@@ -335,7 +323,7 @@ namespace Caos.UI
             GUILayout.EndArea();
         }
 
-        void CopyShareLink()
+        public static void CopyShareLink()
         {
             try
             {
