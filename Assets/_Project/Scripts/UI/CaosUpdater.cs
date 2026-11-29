@@ -38,13 +38,6 @@ namespace Caos.UI
         bool _dismissed;
         bool _panelLogged;
         float _progress;
-
-        /// <summary>Enlaces usados por la pantalla de inicio del menú.</summary>
-        public static string DownloadLink => DownloadUrl;
-        public static string ShareLink => ShareUrl;
-        public static string ShareNotice => Time.realtimeSinceStartup < _shareNoticeUntil
-            ? _shareNotice
-            : string.Empty;
         static string _shareNotice = string.Empty;
         static float _shareNoticeUntil;
 
@@ -267,60 +260,94 @@ namespace Caos.UI
             return value.Length > 7 ? value.Substring(0, 7) : value;
         }
 
-        void OnGUI()
+        /// <summary>
+        /// Lo llama CaosStartupScreen justo después de dibujar su portada.
+        /// Así descarga, compartir y actualización comparten la misma capa y
+        /// ningún arte del menú puede taparlos.
+        /// </summary>
+        public void DrawMenuUi()
         {
-            // El menú es la entrada al juego: ahí sí debe ofrecerse la
-            // actualización. El resto del armazón se dibuja sin este panel.
-            if (CaosShell.IsBlocked &&
-                SceneManager.GetActiveScene().name != CaosShell.MenuScene) return;
+            if (SceneManager.GetActiveScene().name != CaosShell.MenuScene) return;
 
-            EnsureStyles();
-
-            // Los botones de descarga y compartir los dibuja CaosStartupScreen
-            // después de su portada, así no quedan tapados por el arte del menú.
-            if ((!_checking && !_busy && !_updateAvailable) || _dismissed) return;
-
-            if (!_checking && !_panelLogged)
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
+            try
             {
-                UnityEngine.Debug.Log("[Caos] Botón ACTUALIZAR Y REINICIAR visible en el menú.");
-                _panelLogged = true;
-            }
+                EnsureStyles();
 
-            float width = Mathf.Min(390f, Screen.width - 40f);
-            float height = _busy ? 190f : 186f;
-            var panel = new Rect(Screen.width - width - 20f, 104f, width, height);
+                float buttonWidth = Mathf.Min(200f, (Screen.width - 50f) * 0.5f);
+                var downloadRect = new Rect(Screen.width - buttonWidth - 20f,
+                    20f, buttonWidth, 34f);
+                var shareRect = new Rect(downloadRect.x - buttonWidth - 10f,
+                    20f, buttonWidth, 34f);
 
-            GUILayout.BeginArea(panel, GUI.skin.box);
-            GUILayout.Space(12f);
-            GUILayout.Label(_busy ? "ACTUALIZANDO…" : "NUEVA VERSIÓN DISPONIBLE", _titleStyle);
-            GUILayout.Space(6f);
-            GUILayout.Label(_status, _textStyle);
+                if (GUI.Button(downloadRect, "DESCARGAR ZIP", _buttonStyle))
+                    Application.OpenURL(DownloadUrl);
+                if (GUI.Button(shareRect, "COPIAR ENLACE", _buttonStyle))
+                    CopyShareLink();
 
-            if (_busy)
-            {
-                GUILayout.Space(10f);
-                var bar = GUILayoutUtility.GetRect(panel.width - 40f, 18f);
-                GUI.Box(bar, GUIContent.none);
-                var fill = new Rect(bar.x + 2f, bar.y + 2f,
-                    (bar.width - 4f) * Mathf.Clamp01(_progress), bar.height - 4f);
-                GUI.color = new Color(0.35f, 0.95f, 0.55f);
-                GUI.DrawTexture(fill, Texture2D.whiteTexture);
-                GUI.color = Color.white;
-            }
-            else
-            {
-                GUILayout.Space(4f);
-                GUILayout.Label(
-                    $"Versión local: {Short(_localVersion)}   →   nueva: {Short(_remoteVersion)}",
-                    _smallStyle);
+                bool showingShareNotice = Time.realtimeSinceStartup < _shareNoticeUntil;
+                if (showingShareNotice)
+                    GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f),
+                        _shareNotice, _smallStyle);
+
+                if ((!_checking && !_busy && !_updateAvailable) || _dismissed)
+                {
+                    if (!_busy && !showingShareNotice && !string.IsNullOrEmpty(_status))
+                        GUI.Label(new Rect(shareRect.x, 58f, 360f, 40f),
+                            _status, _smallStyle);
+                    return;
+                }
+
+                if (!_checking && !_panelLogged)
+                {
+                    UnityEngine.Debug.Log("[Caos] Botón ACTUALIZAR Y REINICIAR visible en el menú.");
+                    _panelLogged = true;
+                }
+
+                float width = Mathf.Min(390f, Screen.width - 40f);
+                float height = _busy ? 190f : 186f;
+                var panel = new Rect(Screen.width - width - 20f, 104f, width, height);
+
+                GUILayout.BeginArea(panel, GUI.skin.box);
                 GUILayout.Space(12f);
-                if (GUILayout.Button("ACTUALIZAR Y REINICIAR", _buttonStyle, GUILayout.Height(44f)))
-                    StartCoroutine(InstallUpdate());
-                if (GUILayout.Button("AHORA NO", _smallButtonStyle, GUILayout.Height(30f)))
-                    _dismissed = true;
-            }
+                GUILayout.Label(_busy ? "ACTUALIZANDO…" : "NUEVA VERSIÓN DISPONIBLE",
+                    _titleStyle);
+                GUILayout.Space(6f);
+                GUILayout.Label(_status, _textStyle);
 
-            GUILayout.EndArea();
+                if (_busy)
+                {
+                    GUILayout.Space(10f);
+                    var bar = GUILayoutUtility.GetRect(panel.width - 40f, 18f);
+                    GUI.Box(bar, GUIContent.none);
+                    var fill = new Rect(bar.x + 2f, bar.y + 2f,
+                        (bar.width - 4f) * Mathf.Clamp01(_progress), bar.height - 4f);
+                    GUI.color = new Color(0.35f, 0.95f, 0.55f);
+                    GUI.DrawTexture(fill, Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    GUILayout.Space(4f);
+                    GUILayout.Label(
+                        $"Versión local: {Short(_localVersion)}   →   nueva: {Short(_remoteVersion)}",
+                        _smallStyle);
+                    GUILayout.Space(12f);
+                    if (GUILayout.Button("ACTUALIZAR Y REINICIAR", _buttonStyle,
+                            GUILayout.Height(44f)))
+                        StartCoroutine(InstallUpdate());
+                    if (GUILayout.Button("AHORA NO", _smallButtonStyle,
+                            GUILayout.Height(30f)))
+                        _dismissed = true;
+                }
+
+                GUILayout.EndArea();
+            }
+            finally
+            {
+                GUI.matrix = previous;
+            }
         }
 
         public static void CopyShareLink()

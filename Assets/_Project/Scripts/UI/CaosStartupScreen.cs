@@ -16,12 +16,14 @@ namespace Caos.UI
         float _scale = 1f;
         float _offsetX;
         float _offsetY;
+        CaosUpdater _updater;
 
         void Start()
         {
             CaosFrontendArt.BeginPreload();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            _updater = FindFirstObjectByType<CaosUpdater>();
 
             // Atajos de línea de comandos heredados: -host crea sala, -code=... entra.
             foreach (string argument in Environment.GetCommandLineArgs())
@@ -108,19 +110,6 @@ namespace Caos.UI
                 GUI.Label(new Rect(0f, 420f, CaosShellUI.ReferenceWidth, 54f),
                     "BIENVENIDO AL DESMADRE", styles.Subtitle);
 
-                // Estos botones se dibujan después de la portada: si los
-                // dibujara CaosUpdater, el arte del inicio los taparía.
-                var shareRect = new Rect(1260f, 28f, 210f, 54f);
-                var downloadRect = new Rect(1490f, 28f, 210f, 54f);
-                if (GUI.Button(shareRect, "COPIAR ENLACE", styles.Button))
-                    CaosUpdater.CopyShareLink();
-                if (GUI.Button(downloadRect, "DESCARGAR ZIP", styles.Button))
-                    Application.OpenURL(CaosUpdater.DownloadLink);
-
-                string shareNotice = CaosUpdater.ShareNotice;
-                if (!string.IsNullOrEmpty(shareNotice))
-                    GUI.Label(new Rect(1180f, 88f, 520f, 32f), shareNotice, styles.Hint);
-
                 float progress = CaosFrontendArt.Progress;
                 CaosShellUI.DrawBar(new Rect(660f, 800f, 600f, 18f), progress);
                 GUI.Label(new Rect(660f, 756f, 600f, 34f),
@@ -147,6 +136,11 @@ namespace Caos.UI
             {
                 CaosShellUI.Restore(previous);
             }
+
+            // Toda la UI del actualizador se dibuja aquí, en la misma capa que
+            // la portada. El panel de ajustes va después para quedar encima.
+            if (_updater == null) _updater = FindFirstObjectByType<CaosUpdater>();
+            _updater?.DrawMenuUi();
 
             CaosSettingsUi.Draw();
         }
