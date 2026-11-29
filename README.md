@@ -27,8 +27,20 @@ Los dos jugadores deben estar en la misma Wi-Fi o LAN. El código guarda la IP y
 - **Clic izquierdo**: coger / lanzar objetos; con el martillo, golpear
 - **Ratón**: apuntar en la Arena Caos (el personaje mira al cursor)
 - **1 / 2 / 3**: elegir mejora cuando aparece el panel
-- **ESC**: pausa (reanudar / menos movimiento de cámara / menos destellos / volver al lobby / salir)
+- **ESC**: pausa (reanudar / configuración / volver al lobby / salir); en el menú inicial y en el lobby abre **CONFIGURACIÓN**
 - **P**: personalizar (con la pestaña **ATUENDO** puedes poner el **Mono** o **Pororo**)
+
+## Configuración
+
+El panel **CONFIGURACIÓN** está en la pantalla inicial, en el lobby y en la pausa. Con flechas/WASD se elige y ajusta cada fila, `ENTER` aplica, `ESC` cierra y también funciona con mando. Guarda con `PlayerPrefs`:
+
+- **Modo de ventana**: pantalla completa, maximizada o ventana (nunca exclusiva).
+- **Resolución**: `NATIVA` o una de las resoluciones detectadas.
+- **Volumen general** y **Efectos**: 0–100 %; el volumen general aplica a `AudioListener` y los efectos multiplican el volumen de cada sonido procedural.
+- **Zoom de cámara**: velocidad de la rueda, de x0.50 a x4.00.
+- **Menos movimiento** y **Destellos reducidos**: accesibilidad ya existente, ahora centralizada aquí.
+
+Los argumentos `-windowed`, `-screen-width` y `-screen-height` ganan a la preferencia guardada al iniciar, para no romper pruebas ni el tamaño elegido al abrir el juego.
 
 Si saltas desde el segundo piso de la Arena Caos se abre un **paracaídas automático**: caes despacio y puedes dirigirte mientras desciendes. Se recoge al aterrizar.
 
@@ -71,7 +83,7 @@ Arena Caos añade una pasada decorativa sin colliders: listones en la escalera y
 
 El diseño se ha revisado con las métricas reales del controlador: salto de **1,15 m** y alcance de unos **4,2 m** corriendo. Los peldaños suben **0,28 m** (por debajo del `stepOffset` de 0,35/0,42), la meseta superior empieza en **4,25 m** y hay puentes a ambos lados: la ruta crítica no exige saltos imposibles ni callejones sin salida. Las dianas de Caos Express se cuentan como tumbadas si se lanzan lejos, así que no pueden bloquear la misión.
 
-Los impactos tienen feedback por capas (chispas, rebote, destello corto y sacudida de cámara con `trauma²` que decae con tiempo real). La pausa incluye **CÁMARA: MENOS MOVIMIENTO** y **DESTELLOS: REDUCIDOS** para quien prefiera menos movimiento o menos brillo. Ningún efecto mueve colisiones ni cambia la cadencia de disparo.
+Los impactos tienen feedback por capas (chispas, rebote, destello corto y sacudida de cámara con `trauma²` que decae con tiempo real). El panel **CONFIGURACIÓN** incluye **MENOS MOVIMIENTO** y **DESTELLOS REDUCIDOS** para quien prefiera menos movimiento o menos brillo. Ningún efecto mueve colisiones ni cambia la cadencia de disparo.
 
 ## Actualizaciones
 

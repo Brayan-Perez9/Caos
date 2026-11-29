@@ -20,7 +20,8 @@ namespace Caos.UI
         const int OptionCustomize = 2;
         const int OptionShop = 3;
         const int OptionMultiplayer = 4;
-        const int OptionCount = 5;
+        const int OptionSettings = 5;
+        const int OptionCount = 6;
 
         int _focus;
         float _scale = 1f;
@@ -81,6 +82,10 @@ namespace Caos.UI
         {
             if (CaosSceneLoader.IsLoading) return;
 
+            bool settingsWasOpen = CaosSettingsUi.IsOpen;
+            CaosSettingsUi.Update();
+            if (settingsWasOpen || CaosSettingsUi.IsOpen) return;
+
             if (_preview != null)
                 _preview.Rotate(0f, 24f * Time.unscaledDeltaTime, 0f, Space.World);
 
@@ -119,6 +124,9 @@ namespace Caos.UI
 
             if (keyboard != null)
             {
+                if (keyboard.escapeKey.wasPressedThisFrame ||
+                    keyboard.pKey.wasPressedThisFrame)
+                    Activate(OptionSettings);
                 if (keyboard.tKey.wasPressedThisFrame)
                     Activate(OptionShop);
                 if (keyboard.zKey.wasPressedThisFrame)
@@ -129,6 +137,8 @@ namespace Caos.UI
 
             if (gamepad != null)
             {
+                if (gamepad.buttonEast.wasPressedThisFrame)
+                    Activate(OptionSettings);
                 if (gamepad.buttonNorth.wasPressedThisFrame)
                     Activate(OptionShop);
                 if (gamepad.leftShoulder.wasPressedThisFrame)
@@ -173,6 +183,9 @@ namespace Caos.UI
                 case OptionShop:
                     Go(CaosShell.ShopScene, "Preparando la tienda...",
                         "Abriendo el mercadillo del caos...", CaosFrontendArt.Slot.Customization);
+                    break;
+                case OptionSettings:
+                    CaosSettingsUi.Open();
                     break;
                 default:
                     Go(CaosShell.MultiplayerScene, "Conectando con la sala...",
@@ -284,8 +297,15 @@ namespace Caos.UI
                 if (_focus == OptionMultiplayer)
                     CaosShellUI.DrawOutline(multiplayerButton, CaosShellUI.Coral, 4f);
 
-                GUI.Label(new Rect(832f, 930f, 940f, 30f),
-                    "Flechas/WASD + ENTER · T/Y: tienda · Ratón: clic · Mando: cruceta + A/Y",
+                var settingsButton = new Rect(1190f, 856f, 670f, 54f);
+                if (settingsButton.Contains(mouse)) _focus = OptionSettings;
+                if (GUI.Button(settingsButton, "CONFIGURACIÓN", styles.Button))
+                    Activate(OptionSettings);
+                if (_focus == OptionSettings)
+                    CaosShellUI.DrawOutline(settingsButton, CaosShellUI.Cyan, 4f);
+
+                GUI.Label(new Rect(832f, 930f, 1028f, 30f),
+                    "Flechas/WASD + ENTER · T/Y: tienda · ESC/P: ajustes · Ratón: clic · Mando: cruceta + A/Y/B",
                     styles.Kicker);
 
                 GUI.Label(new Rect(40f, 960f, 420f, 40f), "TU CAMPEÓN", styles.Kicker);
@@ -295,6 +315,8 @@ namespace Caos.UI
             {
                 CaosShellUI.Restore(previous);
             }
+
+            CaosSettingsUi.Draw();
         }
 
         void DrawCard(int index, Rect rect, Texture2D art, Color accent,

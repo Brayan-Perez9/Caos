@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Caos.Dungeon;
+using Caos.Settings;
 
 namespace Caos.Player
 {
@@ -102,7 +103,8 @@ namespace Caos.Player
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            reduceMotion = PlayerPrefs.GetInt("Caos.ReduceMotion", 0) == 1;
+            reduceMotion = CaosSettings.ReduceMotion;
+            zoomSpeed = CaosSettings.ZoomSpeed;
             _ = maxRoll; // parámetro conservado por compatibilidad; el roll se omite
                          // para no alterar la base de movimiento relativa a la cámara.
 

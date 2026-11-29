@@ -42,6 +42,10 @@ namespace Caos.UI
 
         void Update()
         {
+            bool settingsWasOpen = CaosSettingsUi.IsOpen;
+            CaosSettingsUi.Update();
+            if (settingsWasOpen || CaosSettingsUi.IsOpen) return;
+
             if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 
             var mission = FindFirstObjectByType<ChaosExpressMission>();
@@ -124,26 +128,11 @@ namespace Caos.UI
             if (GUI.Button(resume, "REANUDAR", _buttonLabelStyle)) SetOpen(false);
             y += S(54f, scale);
 
-            var camera = Camera.main != null ? Camera.main.GetComponent<PlayerCamera>() : null;
-            bool reduceMotion = camera != null && camera.ReduceMotion;
-            var cameraButton = new Rect(x, y, w, S(38f, scale));
-            DrawButtonBackground(cameraButton, scale, reduceMotion ? AccentYellow : Violet, reduceMotion);
-            if (GUI.Button(cameraButton, reduceMotion ? "CÁMARA: MENOS MOVIMIENTO ✓"
-                    : "CÁMARA: MENOS MOVIMIENTO", _buttonLabelStyle))
-            {
-                camera?.ToggleReduceMotion();
-            }
-            y += S(44f, scale);
-
-            bool reduceFlashing = ArenaJuice.ReduceFlashing;
-            var flashButton = new Rect(x, y, w, S(38f, scale));
-            DrawButtonBackground(flashButton, scale, reduceFlashing ? AccentYellow : Violet, reduceFlashing);
-            if (GUI.Button(flashButton, reduceFlashing ? "DESTELLOS: REDUCIDOS ✓"
-                    : "DESTELLOS: REDUCIDOS", _buttonLabelStyle))
-            {
-                ArenaJuice.ReduceFlashing = !ArenaJuice.ReduceFlashing;
-            }
-            y += S(50f, scale);
+            var settings = new Rect(x, y, w, S(46f, scale));
+            DrawButtonBackground(settings, scale, Violet);
+            if (GUI.Button(settings, "CONFIGURACIÓN", _buttonLabelStyle))
+                CaosSettingsUi.Open();
+            y += S(54f, scale);
 
             var lobby = new Rect(x, y, w, S(46f, scale));
             DrawButtonBackground(lobby, scale, Coral);
@@ -153,6 +142,8 @@ namespace Caos.UI
             var quit = new Rect(x, y, w, S(46f, scale));
             DrawButtonBackground(quit, scale, Coral);
             if (GUI.Button(quit, "SALIR DEL JUEGO", _buttonLabelStyle)) QuitGame();
+
+            CaosSettingsUi.Draw();
         }
 
         static float UiScale()

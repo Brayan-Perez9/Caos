@@ -1,4 +1,5 @@
 using UnityEngine;
+using Caos.Settings;
 
 namespace Caos.Maps
 {
@@ -39,7 +40,7 @@ namespace Caos.Maps
             holder.transform.position = position;
             var source = holder.AddComponent<AudioSource>();
             source.clip = clip;
-            source.volume = Mathf.Clamp01(volume);
+            source.volume = Mathf.Clamp01(volume * CaosSettings.SfxVolume);
             source.spatialBlend = 0f;
             source.Play();
             Object.Destroy(holder, clip.length + 0.05f);

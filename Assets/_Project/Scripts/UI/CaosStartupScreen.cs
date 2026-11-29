@@ -40,8 +40,21 @@ namespace Caos.UI
         {
             if (CaosSceneLoader.IsLoading) return;
 
+            bool settingsWasOpen = CaosSettingsUi.IsOpen;
+            CaosSettingsUi.Update();
+            if (settingsWasOpen || CaosSettingsUi.IsOpen) return;
+
             var keyboard = Keyboard.current;
             var gamepad = Gamepad.current;
+
+            if ((keyboard != null &&
+                 (keyboard.escapeKey.wasPressedThisFrame || keyboard.pKey.wasPressedThisFrame)) ||
+                (gamepad != null && gamepad.buttonEast.wasPressedThisFrame))
+            {
+                CaosSettingsUi.Open();
+                return;
+            }
+
             bool confirm = (keyboard != null &&
                 (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame)) ||
                 (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
@@ -107,14 +120,22 @@ namespace Caos.UI
                     Enter();
                 }
 
+                if (GUI.Button(new Rect(1180f, 880f, 320f, 72f),
+                        "CONFIGURACIÓN", styles.Button))
+                {
+                    CaosSettingsUi.Open();
+                }
+
                 GUI.Label(new Rect(0f, 1010f, CaosShellUI.ReferenceWidth, 32f),
-                    "Pulsa ENTER o haz clic para continuar", styles.Hint);
+                    "ENTER: continuar · ESC/P: configuración", styles.Hint);
                 GUI.Label(new Rect(28f, 1032f, 320f, 34f), "omar hpta", styles.Credit);
             }
             finally
             {
                 CaosShellUI.Restore(previous);
             }
+
+            CaosSettingsUi.Draw();
         }
     }
 }
