@@ -60,9 +60,28 @@ namespace Caos.Tests
 
             Assert.That(CaosCharacterCatalog.Count, Is.EqualTo(3));
             Assert.That(CaosCharacterCatalog.Names, Is.EqualTo(
-                new[] { "EXPLORADOR", "PANDA", "POLLITO" }));
+                new[] { "Capi Pachón", "Mochi Bambú", "Pío Rayo" }));
             Assert.That(CaosCharacterCatalog.PandaCostume, Is.EqualTo(3));
             Assert.That(CaosCharacterCatalog.ChickCostume, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void CharacterCatalog_HasCreativeUniqueNamesAndCompleteDescriptions()
+        {
+            var names = new HashSet<string>();
+            for (int i = 0; i < CaosCharacterCatalog.Count; i++)
+            {
+                Assert.That(CaosCharacterCatalog.Names[i], Is.Not.Null.And.Not.Empty);
+                Assert.That(names.Add(CaosCharacterCatalog.Names[i]), Is.True,
+                    "Nombre repetido: " + CaosCharacterCatalog.Names[i]);
+                Assert.That(CaosCharacterCatalog.Descriptions[i], Is.Not.Null.And.Not.Empty);
+                Assert.That(CaosCharacterCatalog.Colors[i].a, Is.EqualTo(1f));
+            }
+
+            Assert.That(CaosCharacterCatalog.Descriptions[CaosCharacterCatalog.Panda],
+                Does.Contain("bambú"));
+            Assert.That(CaosCharacterCatalog.Descriptions[CaosCharacterCatalog.Chick],
+                Does.Contain("pico afilado").And.Contain("alas"));
         }
     }
 }

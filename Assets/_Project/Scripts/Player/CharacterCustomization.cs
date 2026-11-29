@@ -1638,11 +1638,26 @@ namespace Caos.Player
                         front + 0.10f * s),
                     Vector3.one * 0.020f * s, Dark, null, false, 0.3f);
             }
+
+            // Mochi Bambú masca un brote de bambú: tallo verde y dos hojas.
+            // Se ancla al hocico, así que viaja con el atuendo en la red.
+            Vector3 bamboo = new Vector3(0.13f * s, 1.60f, front + 0.12f * s);
+            Piece(PrimitiveType.Cylinder, "PandaBambooTooth", bamboo,
+                new Vector3(0.052f, 0.14f, 0.052f) * s,
+                BambooGreen, Quaternion.Euler(0f, 0f, -12f), false, 0.25f);
+            Piece(PrimitiveType.Sphere, "PandaBambooLeaf",
+                bamboo + new Vector3(-0.07f * s, 0.09f * s, 0f),
+                new Vector3(0.11f, 0.045f, 0.035f) * s,
+                BambooLeaf, Quaternion.Euler(0f, 0f, 28f), false, 0.2f);
+            Piece(PrimitiveType.Sphere, "PandaBambooLeaf",
+                bamboo + new Vector3(0.06f * s, 0.06f * s, 0.01f * s),
+                new Vector3(0.09f, 0.04f, 0.03f) * s,
+                BambooLeaf, Quaternion.Euler(0f, 0f, -34f), false, 0.2f);
         }
 
         /// <summary>
-        /// Pollito jugable: pico cónico, mofletes naranjas y una pequeña cresta.
-        /// El casco y las alas se montan en BuildHat y BuildArms.
+        /// Pío Rayo: pico cónico afilado, mofletes naranjas, cresta y una
+        /// chispa eléctrica. El casco y las alas se montan en BuildHat y BuildArms.
         /// </summary>
         void BuildChickBase()
         {
@@ -1650,8 +1665,11 @@ namespace Caos.Player
             float front = 0.30f + (s - 1f) * 0.26f;
 
             // CreateConeMesh apunta hacia +Y; girarlo 90° lo deja mirando al frente.
-            Cone("ChickBeak", new Vector3(0f, 1.70f, front + 0.10f * s),
-                0.115f * s, 0.24f * s, BeakOrange,
+            Cone("ChickBeak", new Vector3(0f, 1.70f, front + 0.12f * s),
+                0.095f * s, 0.30f * s, BeakOrange,
+                Quaternion.Euler(90f, 0f, 0f), 0.2f);
+            Cone("ChickBeakTip", new Vector3(0f, 1.63f, front + 0.04f * s),
+                0.070f * s, 0.16f * s, BeakShade,
                 Quaternion.Euler(90f, 0f, 0f), 0.2f);
 
             for (int side = -1; side <= 1; side += 2)
@@ -1664,6 +1682,20 @@ namespace Caos.Player
             Cone("ChickCrest", new Vector3(0f, 2.30f * s, -0.03f),
                 0.085f * s, 0.20f * s, ChickYellow,
                 Quaternion.Euler(-28f, 0f, 0f), 0.18f);
+
+            // Tres segmentos en zigzag: la chispa que da nombre a Pío Rayo.
+            Piece(PrimitiveType.Cube, "PioRaySparkA",
+                new Vector3(0.01f * s, 2.46f * s, 0.06f),
+                new Vector3(0.045f, 0.16f, 0.045f) * s,
+                SparkCyan, Quaternion.Euler(0f, 0f, 28f), false, 0.2f);
+            Piece(PrimitiveType.Cube, "PioRaySparkB",
+                new Vector3(0.10f * s, 2.58f * s, 0.06f),
+                new Vector3(0.045f, 0.16f, 0.045f) * s,
+                SparkCyan, Quaternion.Euler(0f, 0f, -38f), false, 0.2f);
+            Piece(PrimitiveType.Cube, "PioRaySparkC",
+                new Vector3(0.03f * s, 2.68f * s, 0.06f),
+                new Vector3(0.040f, 0.12f, 0.040f) * s,
+                SparkCyan, Quaternion.Euler(0f, 0f, 22f), false, 0.2f);
         }
 
         // ---------------------------------------------------------- piernas
@@ -1922,11 +1954,11 @@ namespace Caos.Player
                 " panda=" + (IsPanda ? 1 : 0) + " pollito=" + (IsChick ? 1 : 0) +
                 " manos=4dedos puntas=2");
             if (_costumeIndex == 0)
-                Debug.Log("[Caos] Personaje estandar: malla unica pachoncita, panza blanca y casco de aviador");
+                Debug.Log("[Caos] Personaje Capi Pachon: malla unica pachoncita, panza blanca y casco de aviador");
             if (IsPanda)
-                Debug.Log("[Caos] Personaje Panda: orejas y parches negros, cuerpo blanco, sin gorro");
+                Debug.Log("[Caos] Personaje Mochi Bambu: orejas, parches negros, diente de bambu y sin gorro");
             if (IsChick)
-                Debug.Log("[Caos] Personaje Pollito: pico, alas y casco de aviador");
+                Debug.Log("[Caos] Personaje Pio Rayo: pico afilado, alas, casco y chispa electrica");
         }
 
         static Shader _litShader;
@@ -2097,6 +2129,10 @@ namespace Caos.Player
         static readonly Color MonkeyMuzzle = new Color32(226, 184, 132, 255);
         static readonly Color PororoBlue = new Color32(66, 150, 214, 255);
         static readonly Color BeakOrange = new Color32(246, 154, 42, 255);
+        static readonly Color BeakShade = new Color32(206, 112, 26, 255);
+        static readonly Color BambooGreen = new Color32(104, 166, 78, 255);
+        static readonly Color BambooLeaf = new Color32(150, 206, 104, 255);
+        static readonly Color SparkCyan = new Color32(104, 220, 246, 255);
         static readonly Color StandardFur = new Color32(74, 71, 68, 255);
         static readonly Color StandardPaw = new Color32(112, 107, 101, 255);
         static readonly Color StandardBelly = new Color32(242, 238, 229, 255);

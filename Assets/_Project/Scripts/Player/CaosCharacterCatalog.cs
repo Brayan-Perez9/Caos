@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Caos.Player
 {
     /// <summary>
-    /// Tres personajes jugables. El Explorador es el pachoncito de siempre;
-    /// Panda y Pollito se codifican con nuevos valores al final de Costumes,
-    /// así que el avatar remoto los recibe sin añadir campos a la red.
+    /// Tres campeones jugables con nombre propio. El Explorador es el
+    /// pachoncito de siempre; Panda y Pollito se codifican con nuevos valores
+    /// al final de Costumes para que el avatar remoto los reciba sin tocar la red.
     /// </summary>
     public static class CaosCharacterCatalog
     {
@@ -20,14 +20,14 @@ namespace Caos.Player
 
         public static readonly string[] Names =
         {
-            "EXPLORADOR", "PANDA", "POLLITO"
+            "Capi Pachón", "Mochi Bambú", "Pío Rayo"
         };
 
         public static readonly string[] Descriptions =
         {
             "El pachoncito de siempre: panza blanca y casco de aviador.",
-            "Orejas y parches negros, cuerpo blanco y sin gorro.",
-            "Amarillo, con pico, alas y casco de aviador."
+            "Orejas, parches negros y un diente de bambú. Va sin gorro.",
+            "Amarillo, pico afilado, alas y casco de aviador. Pío, y truena."
         };
 
         public static readonly Color[] Colors =
@@ -66,6 +66,7 @@ namespace Caos.Player
             character.SetPants(0);
             character.SetFace(0);
             character.SetBuild(0);
+            character.Save();
 
             Debug.Log($"[Caos] Personaje elegido: {Names[index]} " +
                 $"(atuendo={costume}, gorro={hat})");
