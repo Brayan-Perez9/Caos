@@ -64,7 +64,7 @@ jobs:
             '3. Menú > LOBBY MULTIJUGADOR para jugar con un amigo.',
             '',
             'Misma Wi-Fi/LAN: el anfitrión crea una sala, copia el código CAOS-XXXXXXXXXX y tu amigo lo escribe en su lobby.',
-            'Internet: el código LAN no sirve. El anfitrión pulsa IP PUBLICA y COPIAR INTERNET, abre ese TCP en su router (7777 por defecto) y envia IP:PUERTO. El amigo pega IP:PUERTO o DDNS:PUERTO.',
+            'Internet: el código LAN no sirve. Al crear sala el juego consulta la IP publica y copia IP:PUERTO automaticamente; el anfitrion abre ese TCP en su router (7777 por defecto) y lo envia. El amigo pega IP:PUERTO o DDNS:PUERTO.',
             '',
             'Para actualizar: abre el juego; si hay versión nueva, pulsa ACTUALIZAR Y REINICIAR.',
             'También puedes descargar la última versión desde:',

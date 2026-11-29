@@ -176,7 +176,7 @@ namespace Caos.UI
             {
                 _peer.DisplayName = _name;
                 _outsidePortText = _peer.Port.ToString();
-                _status = "Sala creada. Código para LAN; para Internet usa IP pública:PUERTO.";
+                _status = "Sala creada. Preparando y copiando los datos para Internet…";
                 _chat.Add("Sala creada. Esperando invitados…");
                 Debug.Log($"[Caos] Código de sala: {CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port)}");
                 StartCoroutine(FetchPublicIp());
@@ -219,12 +219,14 @@ namespace Caos.UI
                     address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                 {
                     _publicIp = address.ToString();
-                    _publicStatus = "IP pública lista.";
-                    Debug.Log($"[Caos] IP pública del anfitrión: {_publicIp}");
+                    _publicStatus = "IP pública lista y copiada.";
+                    CopyInternetEndpoint();
+                    Debug.Log($"[Caos] Datos para Internet copiados al crear sala: {InternetEndpoint()}");
                 }
                 else
                 {
-                    _publicStatus = "No se pudo consultar. Usesela en una web o escribe la IP.";
+                    _publicStatus = "No se pudo consultar la IP pública.";
+                    _status = "Sala creada. Escribe tu IP pública:PUERTO en el campo INTERNET.";
                 }
             }
 
@@ -246,10 +248,9 @@ namespace Caos.UI
 
         void CopyInternetEndpoint()
         {
-            GUIUtility.systemCopyBuffer = InternetEndpoint() +
-                "\n(El anfitrión debe abrir TCP " + OutsidePort() +
-                " en su router; el código CAOS-... solo sirve en LAN.)";
-            _status = "Datos de Internet copiados: pégalos en el chat de tu amigo.";
+            // Solo el endpoint: el amigo puede pegarlo directamente en UNIRSE.
+            GUIUtility.systemCopyBuffer = InternetEndpoint();
+            _status = $"Copiado {InternetEndpoint()}. Abre TCP {OutsidePort()} en tu router.";
         }
 
         void StartMission()
