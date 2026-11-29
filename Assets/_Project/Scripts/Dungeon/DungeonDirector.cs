@@ -48,6 +48,10 @@ namespace Caos.Dungeon
         float _transitionTimer;
         float _bannerTime;
         float _damageFlash;
+        float _runTime;
+        float _damageDealt;
+        float _damageTaken;
+        int _deaths;
         string _bannerText = "";
 
         public bool Finished => _finished;
@@ -85,6 +89,10 @@ namespace Caos.Dungeon
 
         public string BannerText => _bannerTime > 0f ? _bannerText : "";
         public float DamageFlash => Mathf.Clamp01(_damageFlash / 0.35f);
+        public float Elapsed => _runTime;
+        public float DamageDealt => _damageDealt;
+        public float DamageTaken => _damageTaken;
+        public int Deaths => _deaths;
 
         public void SetPlayer(PlayerController player) => _player = player;
         public void SetHud(DungeonHud hud) => _hud = hud;
@@ -213,11 +221,13 @@ namespace Caos.Dungeon
             if (_finished)
             {
                 if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                    Restart();
                 return;
             }
 
             if (Paused) return;
+
+            _runTime += Time.deltaTime;
 
             if (_transition)
             {
@@ -337,11 +347,21 @@ namespace Caos.Dungeon
                     $"ventaja de objetivo {DungeonAggro.KillBonus(_localKills):0.00}");
         }
 
-        public void OnPlayerDamaged(float amount) => _damageFlash = 0.35f;
+        public void ReportDamageDealt(float amount)
+        {
+            if (amount > 0f) _damageDealt += amount;
+        }
+
+        public void OnPlayerDamaged(float amount)
+        {
+            _damageFlash = 0.35f;
+            if (amount > 0f) _damageTaken += amount;
+        }
 
         public void OnPlayerDefeated()
         {
             if (_finished) return;
+            _deaths++;
             DungeonRoom room = CurrentRoom;
             if (room != null) room.Fail("Has caído en combate");
             else FinishRun(false);
@@ -383,6 +403,20 @@ namespace Caos.Dungeon
         {
             DungeonRoom room = CurrentRoom;
             return room != null ? room.Clamp(point) : point;
+        }
+
+        /// <summary>Reintento y salida usados por la pantalla de resultados.</summary>
+        public void Restart()
+        {
+            CaosSession.ResetForMenu();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void ReturnToMenu()
+        {
+            CaosNetPeer.Instance?.Shutdown();
+            CaosSession.ResetForMenu();
+            SceneManager.LoadScene(Caos.UI.CaosShell.MenuScene);
         }
 
         public ArenaMonster SpawnMonster(Vector3 position, float hitPoints,
@@ -538,7 +572,9 @@ namespace Caos.Dungeon
 
         public void OnRemoteDefeat()
         {
-            if (!_finished) FinishRun(false);
+            if (_finished) return;
+            _deaths++;
+            FinishRun(false);
         }
 
         void OnDestroy()

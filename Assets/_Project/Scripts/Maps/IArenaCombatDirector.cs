@@ -39,5 +39,8 @@ namespace Caos.Maps
             float speed, float damage, Color color);
 
         void SummonMinions(int count, Vector3 origin);
+
+        /// <summary>Contabiliza el daño que el jugador inflige a los enemigos.</summary>
+        void ReportDamageDealt(float amount);
     }
 }

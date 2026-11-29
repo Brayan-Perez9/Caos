@@ -41,6 +41,10 @@ namespace Caos.Maps
         int _parcels;
         int _ducks;
         int _monstersKilled;
+        int _deaths;
+        float _damageDealt;
+        float _damageTaken;
+        float _lastHealth;
         bool _weaponReady;
         bool _weaponSpawned;
         bool _weaponPicked;
@@ -99,10 +103,24 @@ namespace Caos.Maps
         /// <summary>El menú de ESC solo se abre mientras la partida está en curso.</summary>
         public bool CanPause => _phase == Phase.Playing;
 
+        /// <summary>Estado leído por la pantalla de resultados; no altera la red.</summary>
+        public bool Finished => _phase != Phase.Playing;
+        public bool Victory => _phase == Phase.Won;
+        public string LoseReason => _loseReason;
+        public float Elapsed => Mathf.Clamp(matchSeconds - _timeLeft, 0f, matchSeconds);
+        public int MonstersKilled => _monstersKilled;
+        public int Deaths => _deaths;
+        public float DamageDealt => _damageDealt;
+        public float DamageTaken => _damageTaken;
+        public string ObjectiveSummary =>
+            $"Dianas {_targets}/{targetGoal} · Paquetes {_parcels}/{parcelGoal} · " +
+            $"Patitos {_ducks}/{duckGoal} · Monstruos {_monstersKilled}";
+
         void Awake()
         {
             if (player == null) player = FindFirstObjectByType<PlayerController>();
             if (player != null) _playerHealth = player.GetComponent<ChaosHealth>();
+            _lastHealth = _playerHealth != null ? _playerHealth.Current : 0f;
 
             if (finishRenderer == null)
             {
@@ -171,7 +189,7 @@ namespace Caos.Maps
             if (!CaosSession.NetworkGame && Keyboard.current != null &&
                 Keyboard.current.rKey.wasPressedThisFrame)
             {
-                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                Restart();
                 return;
             }
 
@@ -180,8 +198,16 @@ namespace Caos.Maps
 
             if (_phase != Phase.Playing) return;
 
+            if (_playerHealth != null)
+            {
+                float health = _playerHealth.Current;
+                if (health < _lastHealth) _damageTaken += _lastHealth - health;
+                _lastHealth = health;
+            }
+
             if (_playerHealth != null && _playerHealth.IsDead && !IsNetClient)
             {
+                _deaths++;
                 End(false, "TE MATARON. MÁS CUIDADO CON LOS MONSTRUOS.");
                 return;
             }
@@ -275,6 +301,7 @@ namespace Caos.Maps
 
         public void ApplyBossDamage(float damage)
         {
+            _damageDealt += damage;
             if (IsNetClient)
             {
                 _peer.Send(CaosMessageKind.BossHit, damage.ToString("F0"));
@@ -724,7 +751,13 @@ namespace Caos.Maps
             return Color.HSVToRGB(Mathf.Repeat(hue, 1f), 0.65f, 0.95f);
         }
 
-        void ReturnToLobby()
+        /// <summary>Reintento y salida usados por la pantalla de resultados.</summary>
+        public void Restart()
+        {
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+
+        public void ReturnToLobby()
         {
             _peer?.Shutdown();
             CaosSession.ResetForMenu();
@@ -791,40 +824,8 @@ namespace Caos.Maps
                 GUI.Label(rect, _banner, _bannerStyle);
             }
 
-            if (_phase == Phase.Playing) return;
-
-            float panelWidth = Mathf.Min(S(540f, scale), Screen.width - margin * 2f);
-            float panelHeight = S(260f, scale);
-            var result = new Rect((Screen.width - panelWidth) * 0.5f,
-                (Screen.height - panelHeight) * 0.5f, panelWidth, panelHeight);
-            DrawHudPanel(result, scale, PanelColor);
-
-            float contentX = result.x + S(20f, scale);
-            float contentWidth = result.width - S(40f, scale);
-            GUI.Label(new Rect(contentX, result.y + S(16f, scale), contentWidth, S(36f, scale)),
-                _phase == Phase.Won ? "¡JEFE DERROTADO! MISIÓN COMPLETA" : "MISIÓN FALLIDA",
-                _resultStyle);
-            if (!string.IsNullOrEmpty(_loseReason))
-                GUI.Label(new Rect(contentX, result.y + S(58f, scale), contentWidth, S(28f, scale)),
-                    _loseReason, _bannerStyle);
-            GUI.Label(new Rect(contentX, result.y + S(92f, scale), contentWidth, S(40f, scale)),
-                $"Dianas {_targets}/{targetGoal} · Paquetes {_parcels}/{parcelGoal} · " +
-                $"Patitos {_ducks}/{duckGoal} · Monstruos {_monstersKilled}", _textStyle);
-
-            var action = new Rect(contentX, result.y + S(150f, scale), contentWidth, S(48f, scale));
-            if (CaosSession.NetworkGame)
-            {
-                DrawHudButtonBackground(action, scale, Cyan);
-                if (GUI.Button(action, "VOLVER AL LOBBY", _buttonLabelStyle)) ReturnToLobby();
-            }
-            else
-            {
-                DrawHudButtonBackground(action, scale, AccentYellow);
-                if (GUI.Button(action, "REPETIR PARTIDA", _buttonLabelStyle))
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().name);
-                GUI.Label(new Rect(contentX, action.yMax + S(4f, scale), contentWidth, S(26f, scale)),
-                    "o pulsa R", _textStyle);
-            }
+            // La pantalla de resultados dibuja el cierre; aquí solo queda el HUD.
+            return;
         }
 
         static string Objective(int number, string label, int current, int goal)

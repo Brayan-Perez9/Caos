@@ -49,7 +49,7 @@ namespace Caos.Maps
             DrawBlood(scale);
 
             if (_director.UpgradePending) DrawUpgrade(scale);
-            if (_director.Finished) DrawEnd(scale);
+            // El cierre de partida lo dibuja CaosResultsScreen, no este HUD.
         }
 
         static float UiScale()
@@ -196,32 +196,6 @@ namespace Caos.Maps
                 string label = $"{i + 1}\n\n{_director.UpgradeTitles[i]}\n\n{_director.UpgradeDescriptions[i]}";
                 if (GUI.Button(rect, label, _cardStyle)) _director.ChooseUpgrade(i);
             }
-        }
-
-        void DrawEnd(float scale)
-        {
-            float width = Mathf.Min(S(460f, scale), Screen.width - S(36f, scale));
-            float height = S(260f, scale);
-            float x = (Screen.width - width) * 0.5f;
-            float y = Screen.height * 0.5f - height * 0.5f;
-            DrawPanel(new Rect(x, y, width, height), scale, PanelColor);
-
-            GUI.Label(new Rect(x, y + S(20f, scale), width, S(42f, scale)),
-                _director.Victory ? "¡VICTORIA!" : "HAS MUERTO", _titleStyle);
-            GUI.Label(new Rect(x, y + S(70f, scale), width, S(30f, scale)),
-                $"BAJAS: {_director.Kills}    JEFES: {_director.BossesDefeated}/3    " +
-                $"ARMA Nv{_director.WeaponTier}", _textStyle);
-            GUI.Label(new Rect(x, y + S(102f, scale), width, S(26f, scale)),
-                "Pulsa R para reintentar", _smallStyle);
-
-            float pad = S(40f, scale);
-            float buttonWidth = width - pad * 2f;
-            var retry = new Rect(x + pad, y + S(148f, scale), buttonWidth, S(42f, scale));
-            var menu = new Rect(x + pad, y + S(200f, scale), buttonWidth, S(42f, scale));
-            DrawButtonBackground(retry, scale, HealthyGreen);
-            DrawButtonBackground(menu, scale, Cyan);
-            if (GUI.Button(retry, "REINTENTAR", _buttonLabelStyle)) _director.Restart();
-            if (GUI.Button(menu, "VOLVER AL MENÚ", _buttonLabelStyle)) _director.ReturnToMenu();
         }
 
         static void DrawPanel(Rect rect, float scale, Color color)

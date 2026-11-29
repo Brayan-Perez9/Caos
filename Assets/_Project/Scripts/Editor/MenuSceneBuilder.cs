@@ -57,9 +57,11 @@ namespace Caos.EditorTools
             BuildStage(root.transform);
             CreateCamera(root.transform);
 
-            // Solo el módulo de entrada. Ni personaje, ni personalización,
-            // ni actualizador superpuestos.
+            // Módulo de entrada y actualizador: ni personaje ni
+            // personalización superpuestos. El actualizador avisa al abrir
+            // el juego si la Release publicada tiene un commit más reciente.
             new GameObject("CaosStartupScreen").AddComponent<CaosStartupScreen>();
+            new GameObject("CaosUpdater").AddComponent<CaosUpdater>();
         }
 
         internal static void BuildStage(Transform parent)

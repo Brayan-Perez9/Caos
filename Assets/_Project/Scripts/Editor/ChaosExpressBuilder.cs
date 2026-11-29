@@ -430,6 +430,7 @@ namespace Caos.EditorTools
             cameraObject.AddComponent<PlayerCamera>().SetTarget(player.transform);
 
             new GameObject("MissionDirector").AddComponent<ChaosExpressMission>();
+            new GameObject("ResultsScreen").AddComponent<CaosResultsScreen>();
             new GameObject("PauseMenu").AddComponent<CaosPauseMenu>();
             new GameObject("CustomizationScreen").AddComponent<CustomizationScreen>();
         }

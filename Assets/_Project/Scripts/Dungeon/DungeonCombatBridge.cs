@@ -322,6 +322,7 @@ namespace Caos.Dungeon
                 if (Vector3.Dot(direction, toTarget / distance) < 0.25f) continue;
                 monster.TakeDamage(damage, monster.transform.position + Vector3.up * 0.8f,
                     direction, ArenaElement.Rayo, false);
+                ((IArenaCombatDirector)this).ReportDamageDealt(damage);
                 hits++;
             }
 
@@ -336,6 +337,7 @@ namespace Caos.Dungeon
                 if (Vector3.Dot(direction, toTarget / distance) < 0.25f) continue;
                 boss.TakeDamage(damage, boss.transform.position + Vector3.up,
                     direction, ArenaElement.Rayo, false);
+                ((IArenaCombatDirector)this).ReportDamageDealt(damage);
                 hits++;
             }
 
@@ -684,6 +686,7 @@ namespace Caos.Dungeon
                 targetMonster.TakeDamage(damage, origin, Vector3.up, ArenaElement.Rayo, false);
             else if (best is ArenaBoss targetBoss)
                 targetBoss.TakeDamage(damage, origin, Vector3.up, ArenaElement.Rayo, false);
+            ((IArenaCombatDirector)this).ReportDamageDealt(damage);
         }
 
         void IArenaCombatDirector.MonsterKilled(ArenaMonster monster)
@@ -706,6 +709,11 @@ namespace Caos.Dungeon
         }
 
         void IArenaCombatDirector.ShowBanner(string text, float duration) => ShowBanner(text, duration);
+
+        void IArenaCombatDirector.ReportDamageDealt(float amount)
+        {
+            if (_director != null) _director.ReportDamageDealt(amount);
+        }
 
         void IArenaCombatDirector.SpawnEnemyProjectile(Vector3 origin, Vector3 direction,
             float speed, float damage, Color color)

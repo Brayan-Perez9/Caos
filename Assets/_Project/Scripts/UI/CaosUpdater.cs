@@ -5,6 +5,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
 
 namespace Caos.UI
 {
@@ -34,6 +35,7 @@ namespace Caos.UI
         bool _busy;
         bool _updateAvailable;
         bool _dismissed;
+        bool _panelLogged;
         float _progress;
 
         GUIStyle _titleStyle;
@@ -104,6 +106,8 @@ namespace Caos.UI
                 _updateAvailable = !string.Equals(
                     _localVersion, _remoteVersion, StringComparison.OrdinalIgnoreCase);
                 _status = _updateAvailable ? "Hay una versión nueva disponible." : "Juego actualizado.";
+                UnityEngine.Debug.Log($"[Caos] Actualizador: local={Short(_localVersion)}, " +
+                          $"publicada={Short(_remoteVersion)}, nueva={_updateAvailable}");
             }
         }
 
@@ -255,9 +259,10 @@ namespace Caos.UI
 
         void OnGUI()
         {
-            // El actualizador nunca se superpone al armazón: entrada, lobby,
-            // personalización y carga son módulos limpios.
-            if (CaosShell.IsBlocked) return;
+            // El menú es la entrada al juego: ahí sí debe ofrecerse la
+            // actualización. El resto del armazón se dibuja sin este panel.
+            if (CaosShell.IsBlocked &&
+                SceneManager.GetActiveScene().name != CaosShell.MenuScene) return;
 
             EnsureStyles();
 
@@ -271,6 +276,12 @@ namespace Caos.UI
                 if (!_busy && !string.IsNullOrEmpty(_status))
                     GUI.Label(new Rect(downloadRect.x - 10f, 58f, 240f, 22f), _status, _smallStyle);
                 return;
+            }
+
+            if (!_checking && !_panelLogged)
+            {
+                UnityEngine.Debug.Log("[Caos] Botón ACTUALIZAR Y REINICIAR visible en el menú.");
+                _panelLogged = true;
             }
 
             float width = Mathf.Min(390f, Screen.width - 40f);

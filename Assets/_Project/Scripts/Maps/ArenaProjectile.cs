@@ -127,6 +127,7 @@ namespace Caos.Maps
             {
                 _spent = true;
                 monster.TakeDamage(_damage, point, _direction, _element);
+                _director?.ReportDamageDealt(_damage);
                 return true;
             }
 
@@ -135,6 +136,7 @@ namespace Caos.Maps
             {
                 _spent = true;
                 boss.TakeDamage(_damage, point, _direction, _element);
+                _director?.ReportDamageDealt(_damage);
                 return true;
             }
 

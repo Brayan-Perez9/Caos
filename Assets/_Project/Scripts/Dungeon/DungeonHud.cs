@@ -58,8 +58,7 @@ namespace Caos.Dungeon
             DrawRoute(scale);
             DrawBanner(scale);
             DrawDamageFlash();
-
-            if (_director.Finished) DrawResult(scale);
+            // El cierre de partida lo dibuja CaosResultsScreen, no este HUD.
         }
 
         void DrawRoomPanel(float scale)
@@ -311,44 +310,6 @@ namespace Caos.Dungeon
             GUI.color = new Color(0.85f, 0.05f, 0.08f, _director.DamageFlash * 0.14f);
             GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
             GUI.color = previous;
-        }
-
-        void DrawResult(float scale)
-        {
-            var shade = new Rect(0f, 0f, Screen.width, Screen.height);
-            Color previous = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, 0.58f);
-            GUI.DrawTexture(shade, Texture2D.whiteTexture);
-            GUI.color = previous;
-
-            var panel = new Rect((Screen.width - S(560f, scale)) * 0.5f,
-                (Screen.height - S(250f, scale)) * 0.5f,
-                S(560f, scale), S(250f, scale));
-            DrawPanel(panel, new Color(0.06f, 0.08f, 0.13f, 0.96f));
-
-            float x = panel.x + S(22f, scale);
-            float width = panel.width - S(44f, scale);
-            float y = panel.y + S(20f, scale);
-
-            Color titleColor = _director.Victory ? DungeonPalette.UiYellow : DungeonPalette.UiCoral;
-            Color old = GUI.color;
-            GUI.color = titleColor;
-            GUI.Label(new Rect(x, y, width, S(48f, scale)),
-                _director.Victory ? "¡MAZMORRA COMPLETADA!" : "DERROTA", _resultStyle);
-            GUI.color = old;
-            y += S(56f, scale);
-
-            GUI.Label(new Rect(x, y, width, S(26f, scale)),
-                $"Salas {_director.State.RoomsCleared}/{_director.TotalRooms} · Monedas {_director.State.Coins}",
-                _labelStyle);
-            y += S(32f, scale);
-
-            GUI.Label(new Rect(x, y, width, S(54f, scale)),
-                "Reliquias: " + _director.State.RelicsText, _smallStyle);
-            y += S(62f, scale);
-
-            GUI.Label(new Rect(x, y, width, S(26f, scale)),
-                "Pulsa R para volver a entrar", _progressStyle);
         }
 
         static float UiScale() =>

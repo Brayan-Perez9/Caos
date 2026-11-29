@@ -65,6 +65,8 @@ namespace Caos.Maps
         float _fireRateBoost = 1f;
         float _damageBoost = 1f;
         float _damageTakenMultiplier = 1f;
+        float _damageDealt;
+        float _damageTaken;
 
         float _elapsed;
         float _nextSpawn;
@@ -97,6 +99,8 @@ namespace Caos.Maps
         public string ElementLabel => ArenaElementInfo.Label(_element);
         public string ElementEffect => ArenaElementInfo.Effect(_element);
         public Color ElementColor => ArenaElementInfo.Color(_element);
+        public float DamageDealt => _damageDealt;
+        public float DamageTaken => _damageTaken;
         public float WeaponInterval => FireInterval();
         public float WeaponDamage => FireDamage();
         public int WeaponPellets => PelletCount();
@@ -395,6 +399,7 @@ namespace Caos.Maps
                 if (Vector3.Dot(direction, toTarget / distance) < 0.25f) continue;
                 monster.TakeDamage(damage, monster.transform.position + Vector3.up * 0.8f,
                     direction, ArenaElement.Rayo, false);
+                _damageDealt += damage;
                 hits++;
             }
 
@@ -409,6 +414,7 @@ namespace Caos.Maps
                 if (Vector3.Dot(direction, toTarget / distance) < 0.25f) continue;
                 boss.TakeDamage(damage, boss.transform.position + Vector3.up,
                     direction, ArenaElement.Rayo, false);
+                _damageDealt += damage;
                 hits++;
             }
 
@@ -504,6 +510,7 @@ namespace Caos.Maps
                 chainedMonster.TakeDamage(damage, point, Vector3.forward, ArenaElement.Normal, false);
             else if (best is ArenaBoss chainedBoss)
                 chainedBoss.TakeDamage(damage, point, Vector3.forward, ArenaElement.Normal, false);
+            _damageDealt += damage;
         }
 
         float FireInterval()
@@ -712,6 +719,12 @@ namespace Caos.Maps
             return baseDamage * factor;
         }
 
+        /// <summary>Daño infligido por proyectiles compartidos con la mazmorra.</summary>
+        public void ReportDamageDealt(float amount)
+        {
+            if (amount > 0f) _damageDealt += amount;
+        }
+
         public void MonsterKilled(ArenaMonster monster)
         {
             _monsters.Remove(monster);
@@ -744,6 +757,7 @@ namespace Caos.Maps
             if (_playerHealth == null || _playerHealth.IsDead) return;
 
             float finalDamage = amount * _damageTakenMultiplier;
+            _damageTaken += finalDamage;
             _playerHealth.TakeDamage(finalDamage, "golpe");
 
             _bloodTimer = 0.7f;

@@ -75,6 +75,7 @@ namespace Caos.EditorTools
             hud.Configure(director);
             director.SetHud(hud);
 
+            new GameObject("ResultsScreen").AddComponent<CaosResultsScreen>();
             new GameObject("DungeonNetSync").AddComponent<DungeonNetSync>();
             new GameObject("PauseMenu").AddComponent<CaosPauseMenu>();
             new GameObject("CustomizationScreen").AddComponent<CustomizationScreen>();

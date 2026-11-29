@@ -568,6 +568,7 @@ namespace Caos.EditorTools
 
             new GameObject("ArenaDirector").AddComponent<ArenaDirector>();
             new GameObject("ArenaHud").AddComponent<ArenaHud>();
+            new GameObject("ResultsScreen").AddComponent<CaosResultsScreen>();
             new GameObject("PauseMenu").AddComponent<CaosPauseMenu>();
             new GameObject("CustomizationScreen").AddComponent<CustomizationScreen>();
         }
