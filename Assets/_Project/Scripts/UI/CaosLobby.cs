@@ -227,6 +227,14 @@ namespace Caos.UI
                 connected = _peer.Connect(host, port, out error);
             }
 
+            // Último recurso: si el código es de Internet pero el anfitrión está
+            // en este mismo PC (pruebas con dos ventanas), el loopback sí llega.
+            if (!connected && CaosRoomCode.IsPublicIPv4(host))
+            {
+                Debug.Log("[Caos] Probando loopback en este mismo equipo…");
+                connected = _peer.Connect("127.0.0.1", port, out error);
+            }
+
             if (connected)
             {
                 _status = $"Conectado a la sala de {host}:{port}.";
@@ -354,6 +362,13 @@ namespace Caos.UI
         {
             string ip = string.IsNullOrEmpty(_publicIp) ? "<IP pública>" : _publicIp;
             return ip + ":" + _outsidePort;
+        }
+
+        /// <summary>Código con la IP de LAN, válido en la misma red.</summary>
+        string LanCode()
+        {
+            int port = _peer != null && _peer.Port > 0 ? _peer.Port : 7777;
+            return CaosRoomCode.Build(CaosRoomCode.LocalAddress(), port);
         }
 
         void StartMission()
@@ -515,21 +530,39 @@ namespace Caos.UI
                 }
             }
 
-            GUI.Label(new Rect(108f, 522f, 820f, 64f), _status, _labelStyle);
+            GUI.Label(new Rect(108f, 512f, 820f, 56f), _status, _labelStyle);
 
             if (host)
             {
-                GUI.Label(new Rect(108f, 594f, 820f, 28f),
+                string lanCode = LanCode();
+                GUI.Label(new Rect(108f, 572f, 820f, 26f),
                     $"SALA EN INTERNET: {InternetEndpoint()} · {_publicStatus}",
                     _smallStyle);
-                if (GUI.Button(new Rect(108f, 628f, 220f, 34f),
+
+                // Si el código principal es de Internet, mostramos también el
+                // de LAN: en la misma red el router no siempre permite volver
+                // a entrar por su IP pública (loopback) y daría tiempo de espera.
+                if (lanCode != _roomCode)
+                {
+                    GUI.Label(new Rect(108f, 600f, 630f, 28f),
+                        $"CÓDIGO LAN (misma red): {lanCode}",
+                        _smallStyle);
+                    if (GUI.Button(new Rect(746f, 598f, 194f, 32f),
+                            "COPIAR LAN", _buttonStyle))
+                    {
+                        GUIUtility.systemCopyBuffer = lanCode;
+                        _status = "Código LAN copiado. Úsalo si los dos estáis en la misma red.";
+                    }
+                }
+
+                if (GUI.Button(new Rect(108f, 640f, 220f, 34f),
                         "REPREPARAR CÓDIGO", _buttonStyle) &&
                     !_preparingInternet && !_peer.IsClient)
                     StartCoroutine(PrepareInternetRoom());
             }
             else
             {
-                GUI.Label(new Rect(108f, 594f, 820f, 28f),
+                GUI.Label(new Rect(108f, 590f, 820f, 28f),
                     "Pega solo el código que te envíe el anfitrión y pulsa UNIRSE.",
                     _smallStyle);
             }
@@ -537,7 +570,7 @@ namespace Caos.UI
             int partySize = _peer != null && _peer.IsHost
                 ? _peer.PeerNames.Count + 1
                 : (_peer != null && _peer.IsClient ? 2 : 1);
-            GUI.Label(new Rect(108f, 680f, 820f, 28f),
+            GUI.Label(new Rect(108f, 682f, 820f, 28f),
                 $"JUGADORES EN LA SALA: {partySize}/4", _labelStyle);
 
             string names = _peer != null && _peer.IsHost
@@ -611,8 +644,9 @@ namespace Caos.UI
             GUI.Label(new Rect(tip.x + 16f, tip.y + 12f, tip.width - 32f, 24f),
                 "CONSEJO", _kickerStyle);
             GUI.Label(new Rect(tip.x + 16f, tip.y + 40f, tip.width - 32f, 60f),
-                "Si el código empieza por una IP privada (192.168, 10.x o 172.16-31), " +
-                "solo funciona en la misma red. Para Internet usa el código con IP pública.",
+                "Misma red (casa): usa el CÓDIGO LAN. Redes distintas: usa el código " +
+                "de Internet. Si tu router no permite volver a su IP pública, el de " +
+                "Internet fallará aunque los dos estéis en la misma casa.",
                 _smallStyle);
 
             if (GUI.Button(new Rect(1028f, 920f, 300f, 44f),

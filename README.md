@@ -14,11 +14,11 @@ Extrae el ZIP en una carpeta (por ejemplo, Escritorio > Caos) y abre `Caos.exe`.
 
 1. En el menú, pulsa **SALA MULTIJUGADOR** (barra inferior).
 2. El anfitrión pulsa **CREAR SALA**. El juego intenta abrir el puerto por **UPnP** y, si no está, por **NAT-PMP**; obtiene la IP pública y **copia automáticamente** un código `CAOS-XXXXXXXXXX`.
-3. Envía ese código a tu amigo por chat.
+3. Envía ese código a tu amigo por chat. Si vais a jugar **en la misma red** (misma casa), usa el **CÓDIGO LAN** que aparece debajo: muchos routers no dejan volver a entrar por su IP pública y el código de Internet daría tiempo de espera en casa.
 4. Tu amigo pulsa **SALA MULTIJUGADOR**, pega el código y pulsa **UNIRSE**. No tiene que escribir IPs ni puertos.
 5. El anfitrión pulsa **INICIAR MISIÓN**.
 
-El mismo código sirve en LAN y, cuando el router permite UPnP o NAT-PMP, también entre redes distintas. Si el router desactiva ambos protocolos o el proveedor usa CGNAT, el juego lo indica y el código queda como LAN; desde el cliente no hay forma de forzar la entrada sin un relay público. El juego no necesita servidor externo.
+El **CÓDIGO LAN** funciona entre equipos de la misma red. El código de Internet funciona entre redes distintas cuando el router permite UPnP o NAT-PMP. Si el router desactiva ambos protocolos o el proveedor usa CGNAT, el juego lo indica y el código queda como LAN; desde el cliente no hay forma de forzar la entrada sin un relay público. El juego no necesita servidor externo.
 
 ## Controles
 
