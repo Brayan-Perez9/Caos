@@ -373,7 +373,7 @@ namespace Caos.UI
             CaosShellUI.DrawShadowLabel(new Rect(58f, 86f, 700f, 100f),
                 "CAOS", _logoWhite, new Color(0f, 0f, 0f, 0.85f));
 
-            DrawDiamond(new Rect(332f, 2f, 24f, 24f), CaosShellUI.Violet);
+            DrawDiamond(new Rect(370f, 10f, 20f, 20f), CaosShellUI.Violet);
 
             var badge = new Rect(58f, 196f, 300f, 38f);
             GUI.Box(badge, GUIContent.none, _purpleBadge);
@@ -995,7 +995,7 @@ namespace Caos.UI
                     : _preview.position;
                 Vector3 center = new Vector3(anchor.x, 1.0f, 0f);
                 _championCamera.transform.position =
-                    center + new Vector3(0f, 0.34f, 5f);
+                    center + new Vector3(0f, 0.34f, 5.4f);
                 _championCamera.transform.rotation = Quaternion.LookRotation(
                     center - _championCamera.transform.position, Vector3.up);
             }
@@ -1011,7 +1011,7 @@ namespace Caos.UI
                     ? _pedestal.position
                     : _preview.position;
                 Vector3 center = new Vector3(anchor.x, 1.0f, 0f);
-                Vector3 desired = center + new Vector3(0f, 0.34f, 5f);
+                Vector3 desired = center + new Vector3(0f, 0.34f, 5.4f);
                 _championCamera.transform.position = desired;
                 _championCamera.transform.rotation = Quaternion.LookRotation(
                     center - desired, Vector3.up);
