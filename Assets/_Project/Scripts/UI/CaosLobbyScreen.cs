@@ -69,6 +69,8 @@ namespace Caos.UI
         GUIStyle _purpleButton;
         GUIStyle _orangeButton;
         Texture2D _circle;
+        Mesh _ringMesh;
+        Material _ringMaterial;
 
         void Start()
         {
@@ -120,7 +122,8 @@ namespace Caos.UI
 
             _previewControl.Area = new Rect(60f, 240f, 560f, 810f);
             _previewControl.StageMoveX = 0.42f;
-            _previewControl.StageMoveY = 0.12f;
+            // El campeón no debe hundirse ni flotar sobre el pedestal.
+            _previewControl.StageMoveY = 0f;
             _previewControl.Configure(_preview, _portraitCamera, false);
         }
 
@@ -157,6 +160,18 @@ namespace Caos.UI
             {
                 Destroy(_circle);
                 _circle = null;
+            }
+
+            if (_ringMesh != null)
+            {
+                Destroy(_ringMesh);
+                _ringMesh = null;
+            }
+
+            if (_ringMaterial != null)
+            {
+                Destroy(_ringMaterial);
+                _ringMaterial = null;
             }
         }
 
@@ -1070,14 +1085,13 @@ namespace Caos.UI
             if (shader == null) shader = Shader.Find("Standard");
             if (shader == null) return;
 
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "PlatformRing";
-            var collider = ring.GetComponent<Collider>();
-            if (collider != null) Destroy(collider);
-
-            ring.transform.position = new Vector3(
+            var ringObject = new GameObject("PlatformRing");
+            ringObject.transform.position = new Vector3(
                 _pedestal != null ? _pedestal.position.x : -1.7f, 0.205f, 0f);
-            ring.transform.localScale = new Vector3(1.58f, 0.008f, 1.58f);
+
+            _ringMesh = BuildRingMesh(0.70f, 0.80f, 96);
+            ringObject.AddComponent<MeshFilter>().sharedMesh = _ringMesh;
+            var ringRenderer = ringObject.AddComponent<MeshRenderer>();
 
             var material = new Material(shader) { name = "PlatformRingMat" };
             var glow = new Color(0.18f, 0.72f, 0.98f, 1f);
@@ -1091,7 +1105,44 @@ namespace Caos.UI
                 material.SetColor("_EmissionColor", glow * 1.6f);
             }
 
-            ring.GetComponent<Renderer>().sharedMaterial = material;
+            _ringMaterial = material;
+            ringRenderer.sharedMaterial = material;
+        }
+
+        static Mesh BuildRingMesh(float inner, float outer, int segments)
+        {
+            var vertices = new Vector3[segments * 2];
+            var uvs = new Vector2[segments * 2];
+            var triangles = new int[segments * 6];
+
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i / (float)segments * Mathf.PI * 2f;
+                float sin = Mathf.Sin(angle);
+                float cos = Mathf.Cos(angle);
+
+                vertices[i * 2] = new Vector3(cos * inner, 0f, sin * inner);
+                vertices[i * 2 + 1] = new Vector3(cos * outer, 0f, sin * outer);
+                uvs[i * 2] = new Vector2(i / (float)segments, 0f);
+                uvs[i * 2 + 1] = new Vector2(i / (float)segments, 1f);
+
+                int next = (i + 1) % segments;
+                int triangle = i * 6;
+                triangles[triangle] = i * 2;
+                triangles[triangle + 1] = next * 2;
+                triangles[triangle + 2] = i * 2 + 1;
+                triangles[triangle + 3] = i * 2 + 1;
+                triangles[triangle + 4] = next * 2;
+                triangles[triangle + 5] = next * 2 + 1;
+            }
+
+            var mesh = new Mesh { name = "CaosPlatformRing" };
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         void HideStagePiece(string pieceName)

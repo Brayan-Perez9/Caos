@@ -31,8 +31,9 @@ namespace Caos.EditorTools
             SandboxSceneBuilder.SetupLighting();
 
             var root = new GameObject("FrontendLobby");
-            MenuSceneBuilder.BuildStage(root.transform);
+            Transform pedestal = MenuSceneBuilder.BuildStage(root.transform);
             MenuSceneBuilder.CreatePreviewCharacter(root.transform);
+            PedestalDecorBuilder.Build(pedestal);
 
             var cameraObject = new GameObject("PortraitCamera");
             cameraObject.transform.SetParent(root.transform, false);

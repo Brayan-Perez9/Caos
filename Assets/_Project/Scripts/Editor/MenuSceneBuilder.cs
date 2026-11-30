@@ -64,7 +64,7 @@ namespace Caos.EditorTools
             new GameObject("CaosUpdater").AddComponent<CaosUpdater>();
         }
 
-        internal static void BuildStage(Transform parent)
+        internal static Transform BuildStage(Transform parent)
         {
             // Suelo oscuro
             var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -89,6 +89,8 @@ namespace Caos.EditorTools
             backdrop.transform.localScale = new Vector3(24f, 8f, 0.5f);
             backdrop.transform.SetParent(parent, true);
             SandboxSceneBuilder.SetMaterial(backdrop, "Backdrop");
+
+            return pedestal.transform;
         }
 
         internal static void CreatePreviewCharacter(Transform parent)
