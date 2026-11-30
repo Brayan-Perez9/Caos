@@ -6,14 +6,15 @@ namespace Caos.UI
 {
     /// <summary>
     /// Módulo de tienda. Vive solo en la escena Shop, con su propio fondo y
-    /// el personaje girando a la izquierda. Las monedas y las skins compradas
-    /// viven en CaosProfile, así que cualquier compra se guarda al instante.
+    /// el personaje a la izquierda, que el jugador puede girar y mover. Las
+    /// monedas y las skins viven en CaosProfile, así que se guardan al instante.
     /// </summary>
     [DefaultExecutionOrder(-500)]
     public class CaosShopScreen : MonoBehaviour
     {
         CharacterCustomization _character;
         Transform _preview;
+        readonly CaosPreviewControl _previewControl = new CaosPreviewControl();
 
         float _scale = 1f;
         float _offsetX;
@@ -31,6 +32,9 @@ namespace Caos.UI
             var previewObject = GameObject.Find("PreviewCharacter");
             if (previewObject != null) _preview = previewObject.transform;
 
+            _previewControl.Area = new Rect(0f, 140f, 960f, 760f);
+            _previewControl.Configure(_preview, null, false);
+
             Debug.Log($"[Caos] Modulo tienda abierto: monedas={CaosProfile.Coins}, " +
                 $"skins={CaosSkinCatalog.Skins.Length}");
         }
@@ -39,8 +43,7 @@ namespace Caos.UI
         {
             if (CaosSceneLoader.IsLoading) return;
 
-            if (_preview != null)
-                _preview.Rotate(0f, 18f * Time.unscaledDeltaTime, 0f, Space.World);
+            _previewControl.Tick(Time.unscaledDeltaTime);
 
             var keyboard = Keyboard.current;
             var gamepad = Gamepad.current;
@@ -69,6 +72,10 @@ namespace Caos.UI
 
             CaosShellUI.ComputeScale(out _scale, out _offsetX, out _offsetY);
             if (_scale <= 0f) return;
+
+            _previewControl.Scale = _scale;
+            _previewControl.OffsetX = _offsetX;
+            _previewControl.OffsetY = _offsetY;
 
             Matrix4x4 previous = CaosShellUI.Begin(_scale, _offsetX, _offsetY);
             try
@@ -100,7 +107,10 @@ namespace Caos.UI
                 if (GUI.Button(new Rect(80f, 936f, 320f, 58f),
                         "VOLVER AL LOBBY", styles.Button)) Back();
 
-                GUI.Label(new Rect(84f, 1000f, 860f, 30f),
+                GUI.Label(new Rect(84f, 992f, 900f, 28f),
+                    "Arrastra: girar · clic derecho: mover · Q/E: girar · R: centrar",
+                    styles.Hint);
+                GUI.Label(new Rect(84f, 1024f, 860f, 30f),
                     "ESC o B · vuelve al lobby", styles.Hint);
                 GUI.Label(new Rect(28f, 1032f, 320f, 34f), "omar hpta", styles.Credit);
             }

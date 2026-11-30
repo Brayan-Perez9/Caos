@@ -33,6 +33,7 @@ namespace Caos.UI
         CharacterCustomization _previewCustomization;
         Camera _portraitCamera;
         RenderTexture _portrait;
+        readonly CaosPreviewControl _previewControl = new CaosPreviewControl();
 
         GUIStyle _playerNameStyle;
         GUIStyle _statValueStyle;
@@ -72,6 +73,11 @@ namespace Caos.UI
                 _portraitCamera.targetTexture = _portrait;
                 _portraitCamera.allowHDR = false;
             }
+
+            // Retrato de cara: la cámara sigue la cabeza y el jugador decide
+            // la pose con el ratón o el mando.
+            _previewControl.Area = new Rect(84f, 264f, 300f, 442f);
+            _previewControl.Configure(_preview, _portraitCamera, true);
         }
 
         void OnDestroy()
@@ -93,8 +99,7 @@ namespace Caos.UI
             CaosSettingsUi.Update();
             if (settingsWasOpen || CaosSettingsUi.IsOpen) return;
 
-            if (_preview != null)
-                _preview.Rotate(0f, 24f * Time.unscaledDeltaTime, 0f, Space.World);
+            _previewControl.Tick(Time.unscaledDeltaTime);
 
             var keyboard = Keyboard.current;
             var gamepad = Gamepad.current;
@@ -219,6 +224,10 @@ namespace Caos.UI
             CaosShellUI.ComputeScale(out _scale, out _offsetX, out _offsetY);
             if (_scale <= 0f) return;
 
+            _previewControl.Scale = _scale;
+            _previewControl.OffsetX = _offsetX;
+            _previewControl.OffsetY = _offsetY;
+
             Matrix4x4 previous = CaosShellUI.Begin(_scale, _offsetX, _offsetY);
             try
             {
@@ -315,7 +324,7 @@ namespace Caos.UI
                 GUI.DrawTexture(frame, _portrait, ScaleMode.ScaleAndCrop, true);
             CaosShellUI.DrawOutline(frame, CaosShellUI.Cyan, 3f);
             GUI.Label(new Rect(84f, 712f, 300f, 22f),
-                "VISTA EN TIEMPO REAL", styles.Kicker);
+                "TU CARA · ARRASTRA PARA GIRAR", styles.Kicker);
 
             string playerName = _previewCustomization != null
                 ? _previewCustomization.PlayerName
@@ -343,10 +352,11 @@ namespace Caos.UI
             DrawStatRow(statsX, 472f, "ARMA", weapon, CaosShellUI.Coral, styles);
             DrawStatRow(statsX, 532f, "MAZMORRA", dungeon, CaosShellUI.Violet, styles);
 
-            GUI.Label(new Rect(statsX, 606f, 330f, 24f), "CONSEJO", styles.Kicker);
-            GUI.Label(new Rect(statsX, 632f, 330f, 56f),
-                "Gana monedas en la mazmorra y gástalas en la tienda de skins.",
-                styles.Hint);
+            GUI.Label(new Rect(statsX, 606f, 330f, 24f), "CONTROL DEL RETRATO", styles.Kicker);
+            GUI.Label(new Rect(statsX, 632f, 340f, 28f),
+                "Arrastra: girar · clic derecho: mover", styles.Hint);
+            GUI.Label(new Rect(statsX, 662f, 340f, 28f),
+                "Q/E y sticks: girar · R: centrar", styles.Hint);
 
             GUI.Label(new Rect(84f, 742f, 300f, 22f), "ARMA INICIAL", styles.Kicker);
 

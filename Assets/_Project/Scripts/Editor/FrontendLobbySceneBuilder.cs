@@ -36,12 +36,14 @@ namespace Caos.EditorTools
 
             var cameraObject = new GameObject("PortraitCamera");
             cameraObject.transform.SetParent(root.transform, false);
-            cameraObject.transform.position = new Vector3(-1.7f, 1.5f, -4.6f);
-            cameraObject.transform.rotation = Quaternion.identity;
+            // Delante de la cara del personaje (los ojos miran hacia +Z).
+            // CaosLobbyScreen ajusta la distancia exacta en tiempo de ejecución.
+            cameraObject.transform.position = new Vector3(-1.7f, 2.12f, 1.4f);
+            cameraObject.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
 
             var camera = cameraObject.AddComponent<Camera>();
             camera.tag = "MainCamera";
-            camera.fieldOfView = 36f;
+            camera.fieldOfView = 30f;
             camera.nearClipPlane = 0.15f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.04f, 0.06f, 0.10f, 0f);
