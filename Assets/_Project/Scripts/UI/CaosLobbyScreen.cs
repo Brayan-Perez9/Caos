@@ -758,6 +758,7 @@ namespace Caos.UI
 
         void DrawCircle(Rect r, Color color)
         {
+            if (_circle == null) return;
             Color previous = GUI.color;
             GUI.color = color;
             GUI.DrawTexture(r, _circle, ScaleMode.StretchToFill, true);
