@@ -26,7 +26,7 @@ namespace Caos.UI
         [Serializable]
         class ReleaseInfo
         {
-            public string body;
+            public string body = string.Empty;
         }
 
         string _localVersion = "local";

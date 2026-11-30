@@ -34,6 +34,13 @@ namespace Caos.UI
 
         const string BestKeyPrefix = "Caos.Results.Best.";
 
+        /// <summary>Mejor puntaje guardado para un modo, sin crear un resultado.</summary>
+        public static int GetBestScore(string mode)
+        {
+            string key = BestKeyPrefix + (string.IsNullOrEmpty(mode) ? "Arena" : mode);
+            return PlayerPrefs.GetInt(key, 0);
+        }
+
         /// <summary>Cierra el resultado: calcula puntaje, nota y récord.</summary>
         public void Finish()
         {

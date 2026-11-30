@@ -31,6 +31,12 @@ namespace Caos.Player
             get { EnsureLoaded(); return _coins; }
         }
 
+        /// <summary>Número de skins desbloqueadas, sin contar la combinación manual.</summary>
+        public static int OwnedCount
+        {
+            get { EnsureLoaded(); return Owned.Count; }
+        }
+
         public static string EquippedSkinId
         {
             get { EnsureLoaded(); return _equipped; }

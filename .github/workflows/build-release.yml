@@ -61,7 +61,7 @@ jobs:
             '',
             '1. Extrae toda esta carpeta en un sitio fijo (Escritorio > Caos, por ejemplo).',
             '2. Abre Caos.exe.',
-            '3. Menú > LOBBY MULTIJUGADOR para jugar con un amigo.',
+            '3. Menú > SALA MULTIJUGADOR para jugar con un amigo.',
             '',
             'El anfitrión pulsa CREAR SALA: el juego abre el puerto por UPnP o NAT-PMP, obtiene la IP publica y copia automaticamente un codigo CAOS-XXXXXXXXXX.',
             'Tu amigo pega solo ese codigo en su lobby y pulsa UNIRSE; no necesita IPs ni puertos. Si el router bloquea ambos protocolos o hay CGNAT, el juego avisa de que el codigo queda en LAN.',

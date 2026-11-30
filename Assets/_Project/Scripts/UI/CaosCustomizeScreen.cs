@@ -17,7 +17,7 @@ namespace Caos.UI
         Transform _pedestal;
         float _previewHomeX;
         float _pedestalHomeX;
-        bool _homesResolved;
+
         int _tab;
 
         float _scale = 1f;
@@ -40,7 +40,6 @@ namespace Caos.UI
             {
                 _previewHomeX = _preview.position.x;
                 _pedestalHomeX = _pedestal != null ? _pedestal.position.x : _previewHomeX;
-                _homesResolved = true;
             }
 
             Cursor.lockState = CursorLockMode.None;

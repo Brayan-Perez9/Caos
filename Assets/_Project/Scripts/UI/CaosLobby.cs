@@ -40,10 +40,19 @@ namespace Caos.UI
         bool _autoStart;
         bool _autoDungeon;
 
+        float _scale = 1f;
+        float _offsetX;
+        float _offsetY;
+
         GUIStyle _titleStyle;
+        GUIStyle _subtitleStyle;
         GUIStyle _labelStyle;
         GUIStyle _buttonStyle;
         GUIStyle _smallStyle;
+        GUIStyle _fieldStyle;
+        GUIStyle _panelStyle;
+        GUIStyle _kickerStyle;
+        GUIStyle _codeStyle;
 
         void Start()
         {
@@ -386,67 +395,101 @@ namespace Caos.UI
         {
             if (CaosSceneLoader.IsLoading) return;
 
-            EnsureStyles();
+            var shell = CaosShellUI.GetStyles();
+            EnsureStyles(shell);
 
-            float width = Mathf.Min(700f, Screen.width - 40f);
-            float x = (Screen.width - width) * 0.5f;
-            float y = 40f;
+            CaosShellUI.ComputeScale(out _scale, out _offsetX, out _offsetY);
+            if (_scale <= 0f) return;
 
-            GUI.Label(new Rect(x, y, width, 46f), "LOBBY CAOS · SALA PRIVADA", _titleStyle);
-            y += 58f;
+            Matrix4x4 previous = CaosShellUI.Begin(_scale, _offsetX, _offsetY);
+            try
+            {
+                var full = new Rect(0f, 0f, CaosShellUI.ReferenceWidth,
+                    CaosShellUI.ReferenceHeight);
+                CaosShellUI.DrawCover(full,
+                    CaosFrontendArt.Get(CaosFrontendArt.Slot.Startup), 0.58f);
+                CaosShellUI.DrawRect(full, new Color(0.01f, 0.02f, 0.05f, 0.64f));
 
-            GUI.Label(new Rect(x, y, 120f, 30f), "NOMBRE", _labelStyle);
-            string newName = GUI.TextField(new Rect(x + 120f, y, 220f, 32f), _name, 16);
+                CaosShellUI.DrawShadowLabel(new Rect(80f, 26f, 1200f, 86f),
+                    "SALA MULTIJUGADOR", _titleStyle, new Color(0f, 0f, 0f, 0.80f));
+                GUI.Label(new Rect(86f, 112f, 1200f, 38f),
+                    "INVITA A TU AMIGO Y ELIGE EL CAOS", _subtitleStyle);
+                CaosShellUI.DrawRect(new Rect(88f, 154f, 430f, 4f),
+                    CaosShellUI.Cyan);
+                GUI.Label(new Rect(88f, 166f, 1400f, 26f),
+                    "Hasta 4 jugadores · el anfitrión elige la mazmorra y arranca la partida.",
+                    _smallStyle);
+
+                DrawRoomPanel();
+                DrawStartPanel();
+            }
+            finally
+            {
+                CaosShellUI.Restore(previous);
+            }
+        }
+
+        void DrawRoomPanel()
+        {
+            var panel = new Rect(80f, 214f, 880f, 800f);
+            DrawPanel(panel, CaosShellUI.Cyan, _panelStyle);
+            GUI.Label(new Rect(108f, 234f, 400f, 26f), "TU SALA", _kickerStyle);
+
+            GUI.Label(new Rect(108f, 278f, 120f, 32f), "NOMBRE", _labelStyle);
+            string newName = GUI.TextField(new Rect(230f, 274f, 300f, 40f),
+                _name, 16, _fieldStyle);
             if (newName != _name)
             {
                 _name = newName;
-                _peer.DisplayName = _name;
+                if (_peer != null) _peer.DisplayName = _name;
             }
 
-            string role = _peer.IsHost ? "ANFITRIÓN" : (_peer.IsClient ? "INVITADO" : "SIN SALA");
-            GUI.Label(new Rect(x + 370f, y, width - 370f, 32f), $"ESTADO: {role}", _labelStyle);
-            y += 44f;
+            string role = _peer != null && _peer.IsHost
+                ? "ANFITRIÓN"
+                : (_peer != null && _peer.IsClient ? "INVITADO" : "SIN SALA");
+            GUI.Label(new Rect(570f, 278f, 360f, 32f),
+                $"ESTADO: {role}", _labelStyle);
 
             // Esta sala es la que usan -host y -code, así que la elección también
             // vive aquí y no solo en el lobby visual del menú principal.
             bool sword = CaosLoadout.StartingWeapon == ArenaWeaponKind.Espada;
-            GUI.Label(new Rect(x, y, 120f, 32f), "ARMA INICIAL", _labelStyle);
-            if (GUI.Button(new Rect(x + 120f, y, 160f, 32f),
+            GUI.Label(new Rect(108f, 334f, 150f, 32f), "ARMA INICIAL", _labelStyle);
+            if (GUI.Button(new Rect(260f, 330f, 210f, 40f),
                     sword ? "▶ ESPADA RAYO" : "ESPADA RAYO", _buttonStyle))
                 SelectWeapon(ArenaWeaponKind.Espada);
-            if (GUI.Button(new Rect(x + 288f, y, 160f, 32f),
+            if (GUI.Button(new Rect(480f, 330f, 210f, 40f),
                     sword ? "PISTOLA" : "▶ PISTOLA", _buttonStyle))
                 SelectWeapon(ArenaWeaponKind.Pistola);
-            GUI.Label(new Rect(x + 456f, y, width - 456f, 32f), "Z / X", _smallStyle);
-            y += 40f;
 
             // La mazmorra también se elige aquí para las partidas con amigos.
-            GUI.Label(new Rect(x, y, 100f, 32f), "MAZMORRA", _labelStyle);
+            GUI.Label(new Rect(108f, 390f, 120f, 32f), "MAZMORRA", _labelStyle);
             bool enabledBefore = GUI.enabled;
-            GUI.enabled = _peer.IsHost;
+            GUI.enabled = _peer != null && _peer.IsHost;
             for (int i = 0; i < DungeonVariants.Count; i++)
             {
                 string label = CaosSession.DungeonVariant == i
                     ? "▶ " + DungeonVariants.All[i].ShortName
                     : DungeonVariants.All[i].ShortName;
-                if (GUI.Button(new Rect(x + 104f + i * 134f, y, 130f, 32f),
+                if (GUI.Button(new Rect(230f + i * 152f, 386f, 144f, 40f),
                         label, _buttonStyle))
                     SelectDungeonVariant(i);
             }
             GUI.enabled = enabledBefore;
-            GUI.Label(new Rect(x + 644f, y, 56f, 32f), "1-4", _smallStyle);
-            y += 44f;
 
-            if (GUI.Button(new Rect(x, y, 200f, 42f), "CREAR SALA", _buttonStyle)) CreateRoom();
+            bool host = _peer != null && _peer.IsHost;
+            GUI.Label(new Rect(336f, 436f, 400f, 22f),
+                host ? "CÓDIGO DE SALA" : "CÓDIGO O IP:PUERTO", _kickerStyle);
 
-            if (_peer.IsHost)
+            if (GUI.Button(new Rect(108f, 460f, 210f, 44f), "CREAR SALA", _buttonStyle))
+                CreateRoom();
+
+            if (host)
             {
                 string code = string.IsNullOrEmpty(_roomCode)
                     ? CaosRoomCode.Build(CaosRoomCode.LocalAddress(), _peer.Port)
                     : _roomCode;
-                GUI.Label(new Rect(x + 210f, y - 4f, 150f, 26f), "CÓDIGO DE SALA", _labelStyle);
-                GUI.Label(new Rect(x + 210f, y + 18f, 260f, 30f), code, _titleStyle);
-                if (GUI.Button(new Rect(x + width - 160f, y, 160f, 42f), "COPIAR CÓDIGO"))
+                GUI.Label(new Rect(336f, 462f, 420f, 40f), code, _codeStyle);
+                if (GUI.Button(new Rect(770f, 460f, 170f, 44f), "COPIAR", _buttonStyle))
                 {
                     if (_preparingInternet)
                     {
@@ -461,118 +504,186 @@ namespace Caos.UI
             }
             else
             {
-                _joinText = GUI.TextField(new Rect(x + 210f, y, width - 410f, 42f), _joinText);
-                if (GUI.Button(new Rect(x + width - 190f, y, 190f, 42f), "UNIRSE"))
+                _joinText = GUI.TextField(new Rect(336f, 460f, 420f, 44f),
+                    _joinText, 64, _fieldStyle);
+                if (GUI.Button(new Rect(770f, 460f, 170f, 44f), "UNIRSE", _buttonStyle))
                 {
-                    if (CaosRoomCode.TryParse(_joinText, out string host, out int port)) Join(host, port);
-                    else _status = "Dato no válido. Pega el código CAOS-XXXXXXXXXX que te envió el anfitrión.";
+                    if (CaosRoomCode.TryParse(_joinText, out string hostAddress, out int port))
+                        Join(hostAddress, port);
+                    else
+                        _status = "Dato no válido. Pega el código CAOS-XXXXXXXXXX que te envió el anfitrión.";
                 }
             }
-            y += 54f;
 
-            GUI.Label(new Rect(x, y, width, 44f), _status, _labelStyle);
-            y += 48f;
+            GUI.Label(new Rect(108f, 522f, 820f, 48f), _status, _labelStyle);
 
-            if (_peer.IsHost)
+            if (host)
             {
-                GUI.Label(new Rect(x, y, width, 30f),
-                    $"SALA EN INTERNET: {InternetEndpoint()} · {_publicStatus}", _smallStyle);
-                y += 30f;
-                if (GUI.Button(new Rect(x, y, 190f, 30f), "REPREPARAR CÓDIGO") &&
+                GUI.Label(new Rect(108f, 580f, 820f, 28f),
+                    $"SALA EN INTERNET: {InternetEndpoint()} · {_publicStatus}",
+                    _smallStyle);
+                if (GUI.Button(new Rect(108f, 614f, 220f, 34f),
+                        "REPREPARAR CÓDIGO", _buttonStyle) &&
                     !_preparingInternet && !_peer.IsClient)
                     StartCoroutine(PrepareInternetRoom());
-                y += 34f;
             }
             else
             {
-                GUI.Label(new Rect(x, y, width, 28f),
-                    "Pega solo el código que te envíe el anfitrión y pulsa UNIRSE.", _smallStyle);
-                y += 30f;
+                GUI.Label(new Rect(108f, 580f, 820f, 28f),
+                    "Pega solo el código que te envíe el anfitrión y pulsa UNIRSE.",
+                    _smallStyle);
             }
 
-            GUI.Label(new Rect(x, y, width, 28f),
-                "Hasta 4 jugadores. En LAN permite Caos.exe en el firewall.",
-                _smallStyle);
-            y += 30f;
-
-            int partySize = _peer.IsHost ? _peer.PeerNames.Count + 1 : (_peer.IsClient ? 2 : 1);
-            GUI.Label(new Rect(x, y, width, 28f),
+            int partySize = _peer != null && _peer.IsHost
+                ? _peer.PeerNames.Count + 1
+                : (_peer != null && _peer.IsClient ? 2 : 1);
+            GUI.Label(new Rect(108f, 668f, 820f, 28f),
                 $"JUGADORES EN LA SALA: {partySize}/4", _labelStyle);
-            y += 32f;
 
-            string names = _peer.IsHost
-                ? _name + (_peer.PeerNames.Count > 0 ? " · " + string.Join(" · ", _peer.PeerNames) : "")
+            string names = _peer != null && _peer.IsHost
+                ? _name + (_peer.PeerNames.Count > 0
+                    ? " · " + string.Join(" · ", _peer.PeerNames)
+                    : string.Empty)
                 : _name + " · Anfitrión";
-            GUI.Box(new Rect(x, y, width, 46f), names, _labelStyle);
-            y += 58f;
+            var namesBox = new Rect(108f, 700f, 820f, 44f);
+            CaosShellUI.DrawRect(namesBox, new Color(0.02f, 0.05f, 0.09f, 0.82f));
+            CaosShellUI.DrawOutline(namesBox, CaosShellUI.Cyan, 1f);
+            GUI.Label(new Rect(namesBox.x + 12f, namesBox.y + 6f,
+                namesBox.width - 24f, namesBox.height - 12f), names, _labelStyle);
 
+            float chatY = 764f;
             foreach (string line in _chat)
             {
-                GUI.Label(new Rect(x, y, width, 22f), line, _smallStyle);
-                y += 22f;
+                GUI.Label(new Rect(108f, chatY, 820f, 22f), line, _smallStyle);
+                chatY += 24f;
             }
-            y += 6f;
 
-            if (_peer.IsHost)
-            {
-                float third = (width - 8f) / 3f;
-                if (GUI.Button(new Rect(x, y, third, 46f), "INICIAR MISIÓN", _buttonStyle))
-                    StartMission();
-                if (GUI.Button(new Rect(x + third + 4f, y, third, 46f), "INICIAR MAZMORRA", _buttonStyle))
-                    StartDungeon();
-                if (GUI.Button(new Rect(x + (third + 4f) * 2f, y, third, 46f), "ENVIAR MENSAJE"))
-                {
-                    if (!string.IsNullOrWhiteSpace(_chatText))
-                    {
-                        _peer.Broadcast(CaosMessageKind.Chat, _chatText);
-                        _chat.Add($"{_name}: {_chatText}");
-                        _chatText = string.Empty;
-                        TrimChat();
-                    }
-                }
-            }
-            else
-            {
-                _chatText = GUI.TextField(new Rect(x, y, width - 150f, 40f), _chatText);
-                if (GUI.Button(new Rect(x + width - 140f, y, 140f, 40f), "ENVIAR") &&
-                    !string.IsNullOrWhiteSpace(_chatText))
-                {
-                    _peer.Send(CaosMessageKind.Chat, _chatText);
-                    _chat.Add($"{_name}: {_chatText}");
-                    _chatText = string.Empty;
-                    TrimChat();
-                }
-            }
-            y += 54f;
-
-            if (GUI.Button(new Rect(x, y, 200f, 38f), "VOLVER AL MENÚ"))
-            {
-                _peer.Shutdown();
-                CaosSession.ResetForMenu();
-                SceneManager.LoadScene(MenuSceneName);
-            }
+            if (GUI.Button(new Rect(108f, 920f, 240f, 44f),
+                    "VOLVER AL MENÚ", _buttonStyle))
+                BackToMenu();
         }
 
-        void EnsureStyles()
+        void DrawStartPanel()
+        {
+            var panel = new Rect(1000f, 214f, 840f, 800f);
+            DrawPanel(panel, CaosShellUI.Coral, _panelStyle);
+            GUI.Label(new Rect(1028f, 234f, 500f, 26f), "INICIAR PARTIDA",
+                _kickerStyle);
+
+            bool host = _peer != null && _peer.IsHost;
+            bool enabledBefore = GUI.enabled;
+            GUI.enabled = host;
+            if (GUI.Button(new Rect(1028f, 278f, 784f, 64f),
+                    "INICIAR MISIÓN", _buttonStyle))
+                StartMission();
+            if (GUI.Button(new Rect(1028f, 358f, 784f, 64f),
+                    "INICIAR MAZMORRA", _buttonStyle))
+                StartDungeon();
+            GUI.enabled = enabledBefore;
+            if (!host)
+                GUI.Label(new Rect(1028f, 430f, 784f, 24f),
+                    "Solo el anfitrión puede iniciar la partida.", _smallStyle);
+
+            GUI.Label(new Rect(1028f, 474f, 500f, 22f), "CHAT DE LA SALA",
+                _kickerStyle);
+            _chatText = GUI.TextField(new Rect(1028f, 500f, 600f, 44f),
+                _chatText, 120, _fieldStyle);
+            if (GUI.Button(new Rect(1640f, 500f, 172f, 44f), "ENVIAR",
+                    _buttonStyle))
+                SendChat();
+
+            GUI.Label(new Rect(1028f, 566f, 784f, 24f),
+                "Hasta 4 jugadores. En LAN permite Caos.exe en el firewall.",
+                _smallStyle);
+
+            GUI.Label(new Rect(1028f, 618f, 500f, 22f), "CÓMO CONECTAR",
+                _kickerStyle);
+            GUI.Label(new Rect(1028f, 646f, 784f, 130f),
+                "1. Pulsa CREAR SALA y copia el código.\n" +
+                "2. Envíalo a tu amigo por chat o Discord.\n" +
+                "3. Tu amigo pega el código y pulsa UNIRSE.\n" +
+                "4. Cuando esté dentro, inicia la misión o la mazmorra.",
+                _smallStyle);
+
+            var tip = new Rect(1028f, 790f, 784f, 110f);
+            CaosShellUI.DrawRect(tip, new Color(0.02f, 0.05f, 0.09f, 0.82f));
+            CaosShellUI.DrawOutline(tip, CaosShellUI.Cyan, 2f);
+            GUI.Label(new Rect(tip.x + 16f, tip.y + 12f, tip.width - 32f, 24f),
+                "CONSEJO", _kickerStyle);
+            GUI.Label(new Rect(tip.x + 16f, tip.y + 40f, tip.width - 32f, 60f),
+                "Si el código empieza por una IP privada (192.168, 10.x o 172.16-31), " +
+                "solo funciona en la misma red. Para Internet usa el código con IP pública.",
+                _smallStyle);
+
+            if (GUI.Button(new Rect(1028f, 920f, 300f, 44f),
+                    "VOLVER AL MENÚ", _buttonStyle))
+                BackToMenu();
+        }
+
+        void SendChat()
+        {
+            if (_peer == null || string.IsNullOrWhiteSpace(_chatText)) return;
+            if (!_peer.IsHost && !_peer.IsClient)
+            {
+                _status = "Crea una sala o únete antes de enviar mensajes.";
+                return;
+            }
+
+            if (_peer.IsHost)
+                _peer.Broadcast(CaosMessageKind.Chat, _chatText);
+            else
+                _peer.Send(CaosMessageKind.Chat, _chatText);
+
+            _chat.Add($"{_name}: {_chatText}");
+            _chatText = string.Empty;
+            TrimChat();
+        }
+
+        void BackToMenu()
+        {
+            if (_peer != null) _peer.Shutdown();
+            CaosSession.ResetForMenu();
+            SceneManager.LoadScene(MenuSceneName);
+        }
+
+        void DrawPanel(Rect rect, Color outline, GUIStyle style)
+        {
+            CaosShellUI.DrawRect(new Rect(rect.x + 8f, rect.y + 10f,
+                rect.width, rect.height), new Color(0f, 0f, 0f, 0.40f));
+            GUI.Box(rect, GUIContent.none, style);
+            CaosShellUI.DrawOutline(rect, outline, 2f);
+        }
+
+        void EnsureStyles(CaosShellUI.Styles shell)
         {
             if (_titleStyle != null) return;
 
-            _titleStyle = new GUIStyle(GUI.skin.label)
+            _titleStyle = new GUIStyle(shell.Title) { fontSize = 64 };
+            _titleStyle.normal = new GUIStyleState { textColor = CaosShellUI.Gold };
+
+            _subtitleStyle = new GUIStyle(shell.Subtitle) { fontSize = 26 };
+            _subtitleStyle.normal = new GUIStyleState { textColor = CaosShellUI.Cyan };
+
+            _labelStyle = new GUIStyle(shell.Section)
             {
-                fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter,
+                fontSize = 18,
+                wordWrap = true
             };
-            _titleStyle.normal.textColor = new Color(1f, 0.85f, 0.35f);
+            _labelStyle.normal = new GUIStyleState { textColor = Color.white };
 
-            _labelStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
-            _labelStyle.normal.textColor = Color.white;
-
-            _smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, wordWrap = true };
-            _smallStyle.normal.textColor = new Color(0.85f, 0.87f, 0.95f);
-
-            _buttonStyle = new GUIStyle(GUI.skin.button)
+            _smallStyle = new GUIStyle(shell.Hint) { fontSize = 16 };
+            _smallStyle.normal = new GUIStyleState
             {
-                fontSize = 16, fontStyle = FontStyle.Bold,
+                textColor = new Color(0.78f, 0.86f, 0.96f, 0.90f)
             };
+
+            _buttonStyle = new GUIStyle(shell.Button);
+            _fieldStyle = new GUIStyle(shell.Field);
+            _panelStyle = new GUIStyle(shell.Panel);
+            _kickerStyle = new GUIStyle(shell.Kicker);
+
+            _codeStyle = new GUIStyle(shell.Section) { fontSize = 26 };
+            _codeStyle.normal = new GUIStyleState { textColor = CaosShellUI.Gold };
         }
     }
 }
