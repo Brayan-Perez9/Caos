@@ -515,21 +515,21 @@ namespace Caos.UI
                 }
             }
 
-            GUI.Label(new Rect(108f, 522f, 820f, 48f), _status, _labelStyle);
+            GUI.Label(new Rect(108f, 522f, 820f, 64f), _status, _labelStyle);
 
             if (host)
             {
-                GUI.Label(new Rect(108f, 580f, 820f, 28f),
+                GUI.Label(new Rect(108f, 594f, 820f, 28f),
                     $"SALA EN INTERNET: {InternetEndpoint()} · {_publicStatus}",
                     _smallStyle);
-                if (GUI.Button(new Rect(108f, 614f, 220f, 34f),
+                if (GUI.Button(new Rect(108f, 628f, 220f, 34f),
                         "REPREPARAR CÓDIGO", _buttonStyle) &&
                     !_preparingInternet && !_peer.IsClient)
                     StartCoroutine(PrepareInternetRoom());
             }
             else
             {
-                GUI.Label(new Rect(108f, 580f, 820f, 28f),
+                GUI.Label(new Rect(108f, 594f, 820f, 28f),
                     "Pega solo el código que te envíe el anfitrión y pulsa UNIRSE.",
                     _smallStyle);
             }
@@ -537,7 +537,7 @@ namespace Caos.UI
             int partySize = _peer != null && _peer.IsHost
                 ? _peer.PeerNames.Count + 1
                 : (_peer != null && _peer.IsClient ? 2 : 1);
-            GUI.Label(new Rect(108f, 668f, 820f, 28f),
+            GUI.Label(new Rect(108f, 680f, 820f, 28f),
                 $"JUGADORES EN LA SALA: {partySize}/4", _labelStyle);
 
             string names = _peer != null && _peer.IsHost
@@ -545,13 +545,13 @@ namespace Caos.UI
                     ? " · " + string.Join(" · ", _peer.PeerNames)
                     : string.Empty)
                 : _name + " · Anfitrión";
-            var namesBox = new Rect(108f, 700f, 820f, 44f);
+            var namesBox = new Rect(108f, 712f, 820f, 44f);
             CaosShellUI.DrawRect(namesBox, new Color(0.02f, 0.05f, 0.09f, 0.82f));
             CaosShellUI.DrawOutline(namesBox, CaosShellUI.Cyan, 1f);
             GUI.Label(new Rect(namesBox.x + 12f, namesBox.y + 6f,
                 namesBox.width - 24f, namesBox.height - 12f), names, _labelStyle);
 
-            float chatY = 764f;
+            float chatY = 772f;
             foreach (string line in _chat)
             {
                 GUI.Label(new Rect(108f, chatY, 820f, 22f), line, _smallStyle);
