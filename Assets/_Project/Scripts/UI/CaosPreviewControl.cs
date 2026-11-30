@@ -46,8 +46,14 @@ namespace Caos.UI
         /// <summary>Cuando es cierto, la cámara sigue la cabeza para mostrar solo la cara.</summary>
         public bool FollowHead { get; set; }
 
-        float LimitX => FollowHead ? FaceLimitX : StageLimitX;
-        float LimitY => FollowHead ? FaceLimitY : StageLimitY;
+        /// <summary>Límite de desplazamiento lateral en el escenario.</summary>
+        public float StageMoveX { get; set; } = StageLimitX;
+
+        /// <summary>Límite de desplazamiento vertical en el escenario.</summary>
+        public float StageMoveY { get; set; } = StageLimitY;
+
+        float LimitX => FollowHead ? FaceLimitX : StageMoveX;
+        float LimitY => FollowHead ? FaceLimitY : StageMoveY;
 
         public void Configure(Transform preview, Camera camera, bool followHead)
         {
