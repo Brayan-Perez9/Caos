@@ -41,7 +41,7 @@ namespace Caos.EditorTools
 
             var camera = cameraObject.AddComponent<Camera>();
             camera.tag = "MainCamera";
-            camera.fieldOfView = 48f;
+            camera.fieldOfView = 36f;
             camera.nearClipPlane = 0.15f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.04f, 0.06f, 0.10f, 0f);
