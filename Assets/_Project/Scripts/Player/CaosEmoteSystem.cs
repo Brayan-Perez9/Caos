@@ -84,18 +84,28 @@ namespace Caos.Player
         void Update()
         {
             // No se abre el menú mientras haya pausa o pantalla de carga.
-            if (Time.timeScale <= 0f) return;
+            if (Time.timeScale <= 0f)
+            {
+                Debug.Log("[Caos] Emote: update bloqueado (Time.timeScale <= 0).");
+                return;
+            }
 
             var controller = GetComponent<PlayerController>();
-            if (controller != null && !controller.InputEnabled) return;
+            if (controller != null && !controller.InputEnabled)
+            {
+                Debug.Log("[Caos] Emote: update bloqueado (PlayerController.InputEnabled = false).");
+                return;
+            }
 
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
+                Debug.Log("[Caos] Emote: Escape -> cerrar menú.");
                 _open = false;
             }
             else if (!_open && Mouse.current != null &&
                 Mouse.current.leftButton.wasPressedThisFrame)
             {
+                Debug.Log("[Caos] Emote: ratón -> abrir menú.");
                 _open = true;
             }
 
@@ -103,10 +113,26 @@ namespace Caos.Player
             // cuando el menú de emotes está cerrado.
             if (!_open && Keyboard.current != null)
             {
-                if (Keyboard.current.digit1Key.wasPressedThisFrame) Play(Emote.Cheer);
-                else if (Keyboard.current.digit2Key.wasPressedThisFrame) Play(Emote.Salute);
-                else if (Keyboard.current.digit3Key.wasPressedThisFrame) Play(Emote.Laugh);
-                else if (Keyboard.current.digit4Key.wasPressedThisFrame) Play(Emote.Sad);
+                if (Keyboard.current.digit1Key.wasPressedThisFrame)
+                {
+                    Debug.Log("[Caos] Emote: tecla 1 -> Cheer.");
+                    Play(Emote.Cheer);
+                }
+                else if (Keyboard.current.digit2Key.wasPressedThisFrame)
+                {
+                    Debug.Log("[Caos] Emote: tecla 2 -> Salute.");
+                    Play(Emote.Salute);
+                }
+                else if (Keyboard.current.digit3Key.wasPressedThisFrame)
+                {
+                    Debug.Log("[Caos] Emote: tecla 3 -> Laugh.");
+                    Play(Emote.Laugh);
+                }
+                else if (Keyboard.current.digit4Key.wasPressedThisFrame)
+                {
+                    Debug.Log("[Caos] Emote: tecla 4 -> Sad.");
+                    Play(Emote.Sad);
+                }
             }
 
             if (_marker != null)
@@ -123,6 +149,7 @@ namespace Caos.Player
 
                 if (_markerT >= MarkerLife)
                 {
+                    Debug.Log("[Caos] Emote: marcador terminó su vida.");
                     Destroy(_marker);
                     _marker = null;
                     _markerRenderer = null;
@@ -168,9 +195,11 @@ namespace Caos.Player
         public void Play(Emote emote)
         {
             _open = false;
+            Debug.Log($"[Caos] Emote: Play -> {emote} (menu cerrado).");
 
             if (_marker == null)
             {
+                Debug.Log("[Caos] Emote: creando marcador de efecto.");
                 _marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 _marker.name = "EmoteFx";
                 _marker.transform.SetParent(_anchor, false);
