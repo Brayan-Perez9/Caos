@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using Caos.Dungeon;
 using Caos.Maps;
 using Caos.Net;
@@ -996,6 +997,13 @@ namespace Caos.UI
             _championCamera.farClipPlane = 40f;
             _championCamera.targetTexture = _champion;
             _championCamera.depth = 5;
+
+            // Bloom de las runas también en la vista del campeón: FXAA y HDR
+            // apagados, sin otros efectos globales.
+            var championData = cameraObject.GetComponent<UniversalAdditionalCameraData>();
+            if (championData == null) championData = cameraObject.AddComponent<UniversalAdditionalCameraData>();
+            championData.renderPostProcessing = true;
+            championData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
 
             // La cámara de pantalla solo limpia el fondo: todo lo visible lo
             // pinta la interfaz y el campeón llega desde su RenderTexture.

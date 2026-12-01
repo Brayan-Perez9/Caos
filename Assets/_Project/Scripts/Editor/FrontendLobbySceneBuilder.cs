@@ -47,7 +47,7 @@ namespace Caos.EditorTools
                     preview.transform.position.z);
             }
 
-            PedestalDecorBuilder.Build(pedestal);
+            PedestalSceneBuilder.Build(root.transform, pedestal);
 
             var cameraObject = new GameObject("PortraitCamera");
             cameraObject.transform.SetParent(root.transform, false);
@@ -64,6 +64,7 @@ namespace Caos.EditorTools
             camera.backgroundColor = new Color(0.04f, 0.06f, 0.10f, 0f);
             camera.allowHDR = false;
             cameraObject.AddComponent<AudioListener>();
+            SandboxSceneBuilder.EnablePostProcessing(cameraObject);
 
             new GameObject("CaosLobbyScreen").AddComponent<CaosLobbyScreen>();
 

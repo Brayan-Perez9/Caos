@@ -301,11 +301,10 @@ def build():
     root = bpy.data.objects.new("Pedestal_Root", None)
     bpy.context.collection.objects.link(root)
 
-    # Dos niveles, con la misma altura total que antes (0.82) para no
-    # desplazar al campeón ni a la cámara del lobby.
+    # Dos niveles con la altura que el lobby ya usa para el campeón (0.55).
     tiers = (
-        (0.0, 2.20, 0.36),
-        (0.36, 1.70, 0.34),
+        (0.0, 2.20, 0.24),
+        (0.24, 1.70, 0.22),
     )
     for index, (bottom, radius, depth) in enumerate(tiers):
         add_cylinder(
@@ -319,7 +318,7 @@ def build():
         )
         add_torus("PED_Tier_%02d_GoldRim" % (index + 1), radius - 0.035, 0.022, bottom + depth - 0.025, materials["gold"])
 
-    top_z = 0.82
+    top_z = 0.55
     add_cylinder("PED_TopPlate", 1.42, 0.06, top_z - 0.03, materials["stone"], segments=64, bevel=0.02)
     add_torus("PED_TopPlate_GoldRim", 1.38, 0.025, top_z - 0.012, materials["gold"])
 
@@ -351,8 +350,8 @@ def build():
     add_torus("PED_CenterSlot", 0.50, 0.030, top_z + 0.012, materials["slot"])
 
     rock_rings = (
-        (2.16, 0.24, 0.22, 18, 0.34),
-        (1.66, 0.18, 0.17, 12, 0.68),
+        (2.16, 0.24, 0.22, 18, 0.22),
+        (1.66, 0.18, 0.17, 12, 0.44),
     )
     rock_seed = 100
     for ring_index, (radius, sx, sy, count, z_offset) in enumerate(rock_rings):
@@ -374,7 +373,7 @@ def build():
             "PED_Banner_%02d" % (index + 1),
             center_x,
             banner_y,
-            0.78,
+            top_z,
             0.44,
             1.18,
             materials["purple"],
