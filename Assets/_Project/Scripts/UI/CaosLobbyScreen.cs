@@ -65,7 +65,6 @@ namespace Caos.UI
         GUIStyle _actionSubtitle;
         GUIStyle _logoGold;
         GUIStyle _logoWhite;
-        GUIStyle _purpleBadge;
         GUIStyle _badgeDark;
         GUIStyle _purpleButton;
         GUIStyle _orangeButton;
@@ -396,8 +395,8 @@ namespace Caos.UI
 
             DrawDiamond(new Rect(370f, 10f, 20f, 20f), CaosShellUI.Violet);
 
+            // Estandarte sin relleno: solo el borde y el texto sobre el fondo.
             var badge = new Rect(58f, 196f, 300f, 38f);
-            GUI.Box(badge, GUIContent.none, _purpleBadge);
             CaosShellUI.DrawOutline(badge, new Color(0.78f, 0.58f, 1f, 0.9f), 2f);
             GUI.Label(badge, "ELIGE TU DESTINO", _badgeText);
         }
@@ -444,7 +443,8 @@ namespace Caos.UI
         void DrawChampionPanel(CaosShellUI.Styles styles)
         {
             var panel = new Rect(620f, 250f, 360f, 320f);
-            DrawPanel(panel, CaosShellUI.Cyan, styles.Panel);
+            // Contenedor del campeón transparente: solo se conserva el borde.
+            CaosShellUI.DrawOutline(panel, CaosShellUI.Cyan, 2f);
             GUI.Label(new Rect(panel.x + 18f, panel.y + 12f, 280f, 26f),
                 "TU CAMPEÓN", styles.Kicker);
 
@@ -899,16 +899,6 @@ namespace Caos.UI
 
             _logoWhite = new GUIStyle(styles.Title) { fontSize = 92 };
             _logoWhite.normal = new GUIStyleState { textColor = Color.white };
-
-            _purpleBadge = new GUIStyle(GUI.skin.box)
-            {
-                border = new RectOffset(16, 16, 16, 16),
-                normal = new GUIStyleState
-                {
-                    background = CaosFrontendArt.RoundedTexture(
-                        new Color32(66, 36, 110, 240), 12f)
-                }
-            };
 
             _badgeDark = new GUIStyle(GUI.skin.box)
             {
