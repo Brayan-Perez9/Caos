@@ -86,6 +86,9 @@ namespace Caos.Player
             // No se abre el menú mientras haya pausa o pantalla de carga.
             if (Time.timeScale <= 0f) return;
 
+            var controller = GetComponent<PlayerController>();
+            if (controller != null && !controller.InputEnabled) return;
+
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 _open = false;
@@ -94,6 +97,16 @@ namespace Caos.Player
                 Mouse.current.leftButton.wasPressedThisFrame)
             {
                 _open = true;
+            }
+
+            // Ratón 1 / 2 / 3 / 4 disparan directamente los bailes del personaje
+            // cuando el menú de emotes está cerrado.
+            if (!_open && Keyboard.current != null)
+            {
+                if (Keyboard.current.digit1Key.wasPressedThisFrame) Play(Emote.Cheer);
+                else if (Keyboard.current.digit2Key.wasPressedThisFrame) Play(Emote.Salute);
+                else if (Keyboard.current.digit3Key.wasPressedThisFrame) Play(Emote.Laugh);
+                else if (Keyboard.current.digit4Key.wasPressedThisFrame) Play(Emote.Sad);
             }
 
             if (_marker != null)
