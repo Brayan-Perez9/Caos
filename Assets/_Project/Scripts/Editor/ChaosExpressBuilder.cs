@@ -418,6 +418,7 @@ namespace Caos.EditorTools
             player.AddComponent<ChaosInteraction>();
             player.AddComponent<CharacterCustomization>();
             player.AddComponent<CaosNetPlayers>();
+            player.AddComponent<CaosEmoteSystem>();
 
             var cameraObject = new GameObject("PlayerCamera");
             var camera = cameraObject.AddComponent<Camera>();

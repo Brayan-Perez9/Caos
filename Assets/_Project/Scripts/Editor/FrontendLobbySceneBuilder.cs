@@ -32,7 +32,21 @@ namespace Caos.EditorTools
 
             var root = new GameObject("FrontendLobby");
             Transform pedestal = MenuSceneBuilder.BuildStage(root.transform);
+            // El basamento del lobby es más alto que el disco del resto de
+            // pantallas: cuatro escalones hasta la tapa del campeón.
+            pedestal.position = new Vector3(
+                pedestal.position.x, 0.225f, pedestal.position.z);
+            pedestal.localScale = new Vector3(1.7f, 0.225f, 1.7f);
+
             MenuSceneBuilder.CreatePreviewCharacter(root.transform);
+            var preview = GameObject.Find("PreviewCharacter");
+            if (preview != null)
+            {
+                preview.transform.position = new Vector3(
+                    preview.transform.position.x, CaosPedestalGlow.StageTopY,
+                    preview.transform.position.z);
+            }
+
             PedestalDecorBuilder.Build(pedestal);
 
             var cameraObject = new GameObject("PortraitCamera");

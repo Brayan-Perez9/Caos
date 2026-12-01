@@ -87,6 +87,11 @@ namespace Caos.UI
                 _preview.rotation = Quaternion.Euler(0f, 28f, 0f);
                 _head = _preview.Find("Head");
                 if (_head != null) _headRenderer = _head.GetComponent<Renderer>();
+                // El basamento del lobby es más alto que el disco del resto
+                // de pantallas: el campeón sube con la nueva tapa.
+                _preview.position = new Vector3(
+                    _preview.position.x, CaosPedestalGlow.StageTopY,
+                    _preview.position.z);
             }
             ApplyPreviewWeapon();
 
@@ -1008,7 +1013,7 @@ namespace Caos.UI
                 Vector3 anchor = _pedestal != null
                     ? _pedestal.position
                     : _preview.position;
-                Vector3 center = new Vector3(anchor.x, 1.0f, 0f);
+                Vector3 center = new Vector3(anchor.x, 1.35f, 0f);
                 _championCamera.transform.position =
                     center + new Vector3(0f, 0.34f, 5.4f);
                 _championCamera.transform.rotation = Quaternion.LookRotation(
@@ -1025,7 +1030,7 @@ namespace Caos.UI
                 Vector3 anchor = _pedestal != null
                     ? _pedestal.position
                     : _preview.position;
-                Vector3 center = new Vector3(anchor.x, 1.0f, 0f);
+                Vector3 center = new Vector3(anchor.x, 1.25f, 0f);
                 Vector3 desired = center + new Vector3(0f, 0.34f, 5.4f);
                 _championCamera.transform.position = desired;
                 _championCamera.transform.rotation = Quaternion.LookRotation(
@@ -1059,21 +1064,21 @@ namespace Caos.UI
             if (_pedestal == null) return;
 
             float x = _preview != null ? _preview.position.x : -1.7f;
-            _pedestal.position = new Vector3(x, 0.1f, 0f);
-            _pedestal.localScale = new Vector3(1.7f, 0.1f, 1.7f);
+            _pedestal.position = new Vector3(x, 0.275f, 0f);
+            _pedestal.localScale = new Vector3(1.7f, 0.275f, 1.7f);
 
             if (_pedestalRenderer != null)
             {
                 var material = _pedestalRenderer.material;
-                var baseColor = new Color(0.10f, 0.13f, 0.22f, 1f);
+                var baseColor = new Color(0.17f, 0.21f, 0.28f, 1f);
                 if (material.HasProperty("_BaseColor"))
                     material.SetColor("_BaseColor", baseColor);
                 if (material.HasProperty("_Color"))
                     material.SetColor("_Color", baseColor);
                 if (material.HasProperty("_Metallic"))
-                    material.SetFloat("_Metallic", 0.55f);
+                    material.SetFloat("_Metallic", 0.05f);
                 if (material.HasProperty("_Smoothness"))
-                    material.SetFloat("_Smoothness", 0.72f);
+                    material.SetFloat("_Smoothness", 0.24f);
             }
 
             CreatePlatformRing();
@@ -1087,14 +1092,14 @@ namespace Caos.UI
 
             var ringObject = new GameObject("PlatformRing");
             ringObject.transform.position = new Vector3(
-                _pedestal != null ? _pedestal.position.x : -1.7f, 0.205f, 0f);
+                _pedestal != null ? _pedestal.position.x : -1.7f, 0.551f, 0f);
 
-            _ringMesh = BuildRingMesh(0.70f, 0.80f, 96);
+            _ringMesh = BuildRingMesh(0.862f, 0.895f, 96);
             ringObject.AddComponent<MeshFilter>().sharedMesh = _ringMesh;
             var ringRenderer = ringObject.AddComponent<MeshRenderer>();
 
             var material = new Material(shader) { name = "PlatformRingMat" };
-            var glow = new Color(0.18f, 0.72f, 0.98f, 1f);
+            var glow = new Color(0.18f, 0.78f, 1f, 1f);
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", glow);
             if (material.HasProperty("_Color"))
@@ -1102,7 +1107,7 @@ namespace Caos.UI
             if (material.HasProperty("_EmissionColor"))
             {
                 material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", glow * 1.6f);
+                material.SetColor("_EmissionColor", glow * 1.15f);
             }
 
             _ringMaterial = material;
