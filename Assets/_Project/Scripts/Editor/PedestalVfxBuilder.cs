@@ -56,7 +56,7 @@ namespace Caos.EditorTools
             bloom.intensity.Override(0.85f);
             bloom.scatter.Override(0.70f);
             bloom.tint.Override(new Color(0.88f, 0.72f, 1f, 1f));
-            bloom.highQualityFiltering.Override(false);
+            bloom.highQualityFiltering.Override(true);
 
             AddSubAssetIfNeeded(bloom, profile);
             EditorUtility.SetDirty(profile);
@@ -90,21 +90,21 @@ namespace Caos.EditorTools
             main.loop = true;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.startLifetime = sparks ? new ParticleSystem.MinMaxCurve(0.9f, 1.5f)
-                                        : new ParticleSystem.MinMaxCurve(0.55f, 0.95f);
-            main.startSpeed = 0f;
+                                        : new ParticleSystem.MinMaxCurve(0.8f, 1.3f);
+            main.startSpeed = sparks ? new ParticleSystem.MinMaxCurve(0f) : new ParticleSystem.MinMaxCurve(0.45f, 0.8f);
             main.startSize = sparks ? new ParticleSystem.MinMaxCurve(0.012f, 0.022f)
-                                    : new ParticleSystem.MinMaxCurve(0.08f, 0.14f);
+                                    : new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
             main.startColor = new ParticleSystem.MinMaxGradient(
                 sparks ? SparkColor : FlameCore);
-            main.maxParticles = sparks ? 80 : 120;
+            main.maxParticles = sparks ? 80 : 150;
 
             var emission = system.emission;
-            emission.rateOverTime = sparks ? 18f : 46f;
+            emission.rateOverTime = sparks ? 18f : 60f;
 
             var shape = system.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = sparks ? 0.065f : 0.09f;
+            shape.radius = sparks ? 0.065f : 0.10f;
             shape.arc = 360f;
 
             // Velocidad local: el fuego sube con seguridad aunque cambie la
@@ -214,6 +214,12 @@ namespace Caos.EditorTools
                 material.EnableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", color * emissionScale);
             }
+
+            // Fuego con suavidad y filtrado de alta calidad para que no se vea
+            // pixelado y los bordes sean suaves.
+            if (material.HasProperty("_SoftParticlesEnabled")) material.SetFloat("_SoftParticlesEnabled", 1f);
+            if (material.HasProperty("_SoftParticlesFarFadeDistance")) material.SetFloat("_SoftParticlesFarFadeDistance", 2f);
+            if (material.HasProperty("_SoftParticlesNearFadeDistance")) material.SetFloat("_SoftParticlesNearFadeDistance", 0f);
 
             // Transparente aditivo: el fuego suma luz en vez de tapar la piedra.
             if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
