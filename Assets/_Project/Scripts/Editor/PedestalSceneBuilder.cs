@@ -67,18 +67,18 @@ namespace Caos.EditorTools
             GameObject flame = (GameObject)PrefabUtility.InstantiatePrefab(flamePrefab);
             flame.name = flameName;
             flame.transform.SetParent(parent, true);
-            flame.transform.position = bowl.position + Vector3.up * 0.04f;
+            flame.transform.position = bowl.position + Vector3.up * 0.02f;
             flame.transform.rotation = Quaternion.identity;
 
             var lightObject = new GameObject(flameName.Replace("Flame", "Light"));
             lightObject.transform.SetParent(parent, true);
-            lightObject.transform.position = bowl.position + Vector3.up * 0.10f;
+            lightObject.transform.position = bowl.position + Vector3.up * 0.06f;
 
             Light light = lightObject.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = PurpleLight;
-            light.intensity = 2.4f;
-            light.range = 3.2f;
+            light.intensity = 1.6f;
+            light.range = 1.8f;
             light.shadows = LightShadows.None;
         }
 

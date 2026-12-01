@@ -92,8 +92,8 @@ namespace Caos.EditorTools
             main.startLifetime = sparks ? new ParticleSystem.MinMaxCurve(0.9f, 1.5f)
                                         : new ParticleSystem.MinMaxCurve(0.55f, 0.95f);
             main.startSpeed = 0f;
-            main.startSize = sparks ? new ParticleSystem.MinMaxCurve(0.022f, 0.045f)
-                                    : new ParticleSystem.MinMaxCurve(0.16f, 0.30f);
+            main.startSize = sparks ? new ParticleSystem.MinMaxCurve(0.012f, 0.022f)
+                                    : new ParticleSystem.MinMaxCurve(0.08f, 0.14f);
             main.startColor = new ParticleSystem.MinMaxGradient(
                 sparks ? SparkColor : FlameCore);
             main.maxParticles = sparks ? 80 : 120;
@@ -104,7 +104,7 @@ namespace Caos.EditorTools
             var shape = system.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = sparks ? 0.13f : 0.18f;
+            shape.radius = sparks ? 0.065f : 0.09f;
             shape.arc = 360f;
 
             // Velocidad local: el fuego sube con seguridad aunque cambie la
@@ -112,10 +112,10 @@ namespace Caos.EditorTools
             var velocity = system.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.Local;
-            velocity.x = new ParticleSystem.MinMaxCurve(-0.10f, 0.10f);
-            velocity.y = sparks ? new ParticleSystem.MinMaxCurve(0.85f, 1.35f)
-                                : new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-0.10f, 0.10f);
+            velocity.x = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
+            velocity.y = sparks ? new ParticleSystem.MinMaxCurve(0.60f, 0.95f)
+                                : new ParticleSystem.MinMaxCurve(0.40f, 0.65f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-0.06f, 0.06f);
 
             var colorLife = system.colorOverLifetime;
             colorLife.enabled = true;

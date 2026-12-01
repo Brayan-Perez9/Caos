@@ -145,6 +145,13 @@ namespace Caos.EditorTools
             if (name.Contains("RuneSlot") || name.Contains("RuneBar") || name.Contains("CenterSlot"))
                 return materials["Rune"];
 
+            // Las calaveras de los estandartes también empiezan por PED_Banner,
+            // por eso se resuelven antes que la tela y el dorado.
+            if (name.IndexOf("_Skull", StringComparison.Ordinal) >= 0)
+                return name.IndexOf("Eye", StringComparison.Ordinal) >= 0
+                    ? materials["Eye"]
+                    : materials["Bone"];
+
             if (name.StartsWith("PED_Banner", StringComparison.Ordinal))
             {
                 if (name.Contains("Trim") || name.Contains("Pole")) return materials["Gold"];

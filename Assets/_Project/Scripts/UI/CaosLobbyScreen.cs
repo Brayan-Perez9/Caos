@@ -1023,7 +1023,7 @@ namespace Caos.UI
                     : _preview.position;
                 Vector3 center = new Vector3(anchor.x, 1.35f, 0f);
                 _championCamera.transform.position =
-                    center + new Vector3(0f, 0.34f, 5.4f);
+                    center + new Vector3(0f, 0.34f, 5.8f);
                 _championCamera.transform.rotation = Quaternion.LookRotation(
                     center - _championCamera.transform.position, Vector3.up);
             }
@@ -1039,7 +1039,7 @@ namespace Caos.UI
                     ? _pedestal.position
                     : _preview.position;
                 Vector3 center = new Vector3(anchor.x, 1.25f, 0f);
-                Vector3 desired = center + new Vector3(0f, 0.34f, 5.4f);
+                Vector3 desired = center + new Vector3(0f, 0.34f, 5.8f);
                 _championCamera.transform.position = desired;
                 _championCamera.transform.rotation = Quaternion.LookRotation(
                     center - desired, Vector3.up);

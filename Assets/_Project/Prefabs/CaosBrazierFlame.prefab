@@ -287,8 +287,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.3
-      minScalar: 0.16
+      scalar: 0.14
+      minScalar: 0.08
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -751,7 +751,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.18
+      value: 0.09
       mode: 0
       spread: 0
       speed:
@@ -1504,8 +1504,8 @@ ParticleSystem:
     x:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.1
-      minScalar: -0.1
+      scalar: 0.06
+      minScalar: -0.06
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -1557,8 +1557,8 @@ ParticleSystem:
     y:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.9
-      minScalar: 0.55
+      scalar: 0.65
+      minScalar: 0.4
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -1610,8 +1610,8 @@ ParticleSystem:
     z:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.1
-      minScalar: -0.1
+      scalar: 0.06
+      minScalar: -0.06
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -5132,8 +5132,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.045
-      minScalar: 0.022
+      scalar: 0.022
+      minScalar: 0.012
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -5596,7 +5596,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.13
+      value: 0.065
       mode: 0
       spread: 0
       speed:
@@ -6349,8 +6349,8 @@ ParticleSystem:
     x:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.1
-      minScalar: -0.1
+      scalar: 0.06
+      minScalar: -0.06
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -6402,8 +6402,8 @@ ParticleSystem:
     y:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 1.35
-      minScalar: 0.85
+      scalar: 0.95
+      minScalar: 0.6
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -6455,8 +6455,8 @@ ParticleSystem:
     z:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.1
-      minScalar: -0.1
+      scalar: 0.06
+      minScalar: -0.06
       maxCurve:
         serializedVersion: 2
         m_Curve:

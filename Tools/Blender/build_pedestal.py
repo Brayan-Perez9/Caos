@@ -169,7 +169,7 @@ def add_ring_segment(name, r_inner, r_outer, angle_start, angle_end, z, depth, m
     return obj
 
 
-def add_banner(name, center_x, y, bottom, width, height, cloth_material, trim_material):
+def add_banner(name, center_x, y, bottom, width, height, cloth_material, trim_material, bone_material, eye_material):
     columns = 4
     rows = 6
     verts = []
@@ -179,7 +179,7 @@ def add_banner(name, center_x, y, bottom, width, height, cloth_material, trim_ma
         for column in range(columns):
             s = column / (columns - 1)
             x = center_x + (s - 0.5) * width
-            wave = 0.035 * math.sin(s * math.tau + t * 1.4)
+            wave = 0.012 * math.sin(s * math.tau + t * 1.4)
             verts.append((x, y + wave, z))
 
     faces = []
@@ -195,63 +195,99 @@ def add_banner(name, center_x, y, bottom, width, height, cloth_material, trim_ma
     bpy.context.collection.objects.link(cloth)
     assign_material(cloth, cloth_material)
 
-    trim_y = y - 0.03
+    trim_y = y - 0.012
     mid_z = bottom + height * 0.5
-    add_box(name + "_TrimLeft", (center_x - width * 0.5, trim_y, mid_z), (0.018, 0.016, height * 0.5), trim_material)
-    add_box(name + "_TrimRight", (center_x + width * 0.5, trim_y, mid_z), (0.018, 0.016, height * 0.5), trim_material)
-    add_box(name + "_TrimTop", (center_x, trim_y, bottom + height), (width * 0.5 + 0.018, 0.016, 0.018), trim_material)
+    add_box(name + "_TrimLeft", (center_x - width * 0.5, trim_y, mid_z), (0.009, 0.008, height * 0.5), trim_material)
+    add_box(name + "_TrimRight", (center_x + width * 0.5, trim_y, mid_z), (0.009, 0.008, height * 0.5), trim_material)
+    add_box(name + "_TrimTop", (center_x, trim_y, bottom + height), (width * 0.5 + 0.009, 0.008, 0.009), trim_material)
 
-    notch_z = bottom + 0.10
+    notch_z = bottom + 0.055
     angle = math.radians(38.0)
     add_box(
         name + "_TrimNotchL",
-        (center_x - width * 0.22, trim_y, notch_z + 0.09),
-        (0.014, 0.014, width * 0.30),
+        (center_x - width * 0.22, trim_y, notch_z + 0.045),
+        (0.007, 0.007, width * 0.30),
         trim_material,
         rotation=(0.0, angle, 0.0),
     )
     add_box(
         name + "_TrimNotchR",
-        (center_x + width * 0.22, trim_y, notch_z + 0.09),
-        (0.014, 0.014, width * 0.30),
+        (center_x + width * 0.22, trim_y, notch_z + 0.045),
+        (0.007, 0.007, width * 0.30),
         trim_material,
         rotation=(0.0, -angle, 0.0),
     )
 
     add_offset_cylinder(
         name + "_Pole",
-        0.032,
-        height + 0.34,
-        (center_x, y + 0.05, bottom + height * 0.5 + 0.10),
+        0.014,
+        height + 0.14,
+        (center_x, y + 0.02, bottom + height * 0.5 + 0.04),
         trim_material,
         segments=12,
+    )
+
+    # Calavera pequeña emblemática cosida en la tela, mirando al frente (-Y).
+    add_banner_skull(
+        name + "_Skull",
+        center_x,
+        y - 0.028,
+        bottom + height * 0.56,
+        bone_material,
+        eye_material,
     )
     return cloth
 
 
+def add_banner_skull(name, center_x, y, base_z, bone_material, eye_material):
+    bpy.ops.mesh.primitive_ico_sphere_add(
+        subdivisions=2,
+        radius=1.0,
+        location=(center_x, y, base_z + 0.045),
+    )
+    cranium = bpy.context.object
+    cranium.name = name + "_Cranium"
+    cranium.scale = (0.045, 0.018, 0.040)
+    apply_scale(cranium)
+    assign_material(cranium, bone_material)
+
+    add_box(name + "_Jaw", (center_x, y - 0.003, base_z + 0.010), (0.028, 0.010, 0.014), bone_material)
+    for side, offset in (("L", -0.016), ("R", 0.016)):
+        bpy.ops.mesh.primitive_ico_sphere_add(
+            subdivisions=1,
+            radius=1.0,
+            location=(center_x + offset, y - 0.038, base_z + 0.050),
+        )
+        eye = bpy.context.object
+        eye.name = name + "_Eye" + side
+        eye.scale = (0.010, 0.005, 0.009)
+        apply_scale(eye)
+        assign_material(eye, eye_material)
+
+
 def add_brazier(name, center_x, center_y, base_z, metal_material, trim_material, hollow_material):
     add_offset_cylinder(
-        name + "_Base", 0.24, 0.08, (center_x, center_y, base_z + 0.04), metal_material, segments=20, bevel=0.02
+        name + "_Base", 0.12, 0.045, (center_x, center_y, base_z + 0.023), metal_material, segments=20, bevel=0.012
     )
     add_offset_cylinder(
-        name + "_Stem", 0.07, 0.42, (center_x, center_y, base_z + 0.29), metal_material, segments=12
+        name + "_Stem", 0.035, 0.23, (center_x, center_y, base_z + 0.155), metal_material, segments=12
     )
     bpy.ops.mesh.primitive_cone_add(
         vertices=20,
-        radius1=0.18,
-        radius2=0.34,
-        depth=0.20,
-        location=(center_x, center_y, base_z + 0.56),
+        radius1=0.09,
+        radius2=0.17,
+        depth=0.11,
+        location=(center_x, center_y, base_z + 0.31),
     )
     bowl = bpy.context.object
     bowl.name = name + "_Bowl"
     assign_material(bowl, metal_material)
-    add_torus(name + "_Rim", 0.34, 0.024, base_z + 0.66, trim_material, location_xy=(center_x, center_y))
+    add_torus(name + "_Rim", 0.17, 0.012, base_z + 0.365, trim_material, location_xy=(center_x, center_y))
     add_offset_cylinder(
         name + "_Hollow",
-        0.29,
-        0.018,
-        (center_x, center_y, base_z + 0.655),
+        0.145,
+        0.010,
+        (center_x, center_y, base_z + 0.36),
         hollow_material,
         segments=20,
     )
@@ -259,25 +295,25 @@ def add_brazier(name, center_x, center_y, base_z, metal_material, trim_material,
 
 def add_skull(name, center_x, center_y, base_z, bone_material, eye_material):
     random.seed(int(abs(center_x) * 1000) + 77)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(center_x, center_y, base_z + 0.18))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(center_x, center_y, base_z + 0.09))
     cranium = bpy.context.object
     cranium.name = name + "_Cranium"
-    cranium.scale = (0.20, 0.18, 0.17)
+    cranium.scale = (0.10, 0.09, 0.085)
     for vertex in cranium.data.vertices:
         vertex.co.z *= 0.94 + random.random() * 0.12
     apply_scale(cranium)
     assign_material(cranium, bone_material)
 
-    add_box(name + "_Jaw", (center_x, center_y - 0.01, base_z + 0.035), (0.12, 0.10, 0.055), bone_material)
-    for side, offset in (("L", -0.072), ("R", 0.072)):
+    add_box(name + "_Jaw", (center_x, center_y - 0.005, base_z + 0.018), (0.06, 0.05, 0.028), bone_material)
+    for side, offset in (("L", -0.036), ("R", 0.036)):
         bpy.ops.mesh.primitive_ico_sphere_add(
             subdivisions=1,
             radius=1.0,
-            location=(center_x + offset, center_y - 0.165, base_z + 0.20),
+            location=(center_x + offset, center_y - 0.082, base_z + 0.10),
         )
         eye = bpy.context.object
         eye.name = name + "_Eye" + side
-        eye.scale = (0.045, 0.022, 0.042)
+        eye.scale = (0.022, 0.011, 0.021)
         apply_scale(eye)
         assign_material(eye, eye_material)
 
@@ -301,10 +337,11 @@ def build():
     root = bpy.data.objects.new("Pedestal_Root", None)
     bpy.context.collection.objects.link(root)
 
-    # Dos niveles con la altura que el lobby ya usa para el campeón (0.55).
+    # Dos niveles. El diámetro baja a ~1.8 para que quepa en el recuadro
+    # del campeón (560x810) sin recortarse; la altura se mantiene en 0.55.
     tiers = (
-        (0.0, 2.20, 0.24),
-        (0.24, 1.70, 0.22),
+        (0.0, 0.88, 0.24),
+        (0.24, 0.70, 0.22),
     )
     for index, (bottom, radius, depth) in enumerate(tiers):
         add_cylinder(
@@ -319,39 +356,39 @@ def build():
         add_torus("PED_Tier_%02d_GoldRim" % (index + 1), radius - 0.035, 0.022, bottom + depth - 0.025, materials["gold"])
 
     top_z = 0.55
-    add_cylinder("PED_TopPlate", 1.42, 0.06, top_z - 0.03, materials["stone"], segments=64, bevel=0.02)
-    add_torus("PED_TopPlate_GoldRim", 1.38, 0.025, top_z - 0.012, materials["gold"])
+    add_cylinder("PED_TopPlate", 0.58, 0.06, top_z - 0.03, materials["stone"], segments=64, bevel=0.02)
+    add_torus("PED_TopPlate_GoldRim", 0.55, 0.018, top_z - 0.012, materials["gold"])
 
     for index in range(12):
         start = math.tau * index / 12.0 + 0.035
         end = math.tau * (index + 1) / 12.0 - 0.035
         add_ring_segment(
             "PED_RuneSlot_%02d" % (index + 1),
-            0.78,
-            1.26,
+            0.34,
+            0.54,
             start,
             end,
             top_z + 0.008,
-            0.014,
+            0.010,
             materials["slot"],
         )
 
     for index in range(8):
         angle = math.tau * index / 8.0
-        radius = 1.02
+        radius = 0.44
         add_box(
             "PED_RuneBar_%02d" % (index + 1),
             (radius * math.cos(angle), radius * math.sin(angle), top_z + 0.018),
-            (0.105, 0.026, 0.010),
+            (0.050, 0.013, 0.008),
             materials["slot"],
             rotation=(0.0, 0.0, angle),
         )
 
-    add_torus("PED_CenterSlot", 0.50, 0.030, top_z + 0.012, materials["slot"])
+    add_torus("PED_CenterSlot", 0.20, 0.015, top_z + 0.012, materials["slot"])
 
     rock_rings = (
-        (2.16, 0.24, 0.22, 18, 0.22),
-        (1.66, 0.18, 0.17, 12, 0.44),
+        (0.86, 0.10, 0.09, 18, 0.11),
+        (0.68, 0.075, 0.070, 12, 0.22),
     )
     rock_seed = 100
     for ring_index, (radius, sx, sy, count, z_offset) in enumerate(rock_rings):
@@ -367,36 +404,41 @@ def build():
             )
         rock_seed += 100
 
-    banner_y = -1.62
-    for index, center_x in enumerate((-0.74, 0.0, 0.74)):
+    # Estandartes pequeños, colgados del primer nivel y desplazados a la
+    # derecha para no tapar al campeón ni a los braseros.
+    banner_y = -0.78
+    for index, center_x in enumerate((-0.10, 0.16, 0.42)):
         add_banner(
             "PED_Banner_%02d" % (index + 1),
             center_x,
             banner_y,
-            top_z,
-            0.44,
-            1.18,
+            0.06,
+            0.20,
+            0.30,
             materials["purple"],
             materials["gold"],
+            materials["bone"],
+            materials["eye"],
         )
 
-    for index, center_x in enumerate((-1.05, 1.05)):
+    # Braseros en la primera tapa, agrupados en el lado derecho trasero.
+    for index, (center_x, center_y) in enumerate(((0.38, 0.46), (0.68, 0.28))):
         add_brazier(
             "PED_Brazier_%02d" % (index + 1),
             center_x,
-            1.22,
-            top_z + 0.02,
+            center_y,
+            0.24,
             materials["metal"],
             materials["gold"],
             materials["slot"],
         )
 
-    for index, center_x in enumerate((-1.52, 1.52)):
+    for index, center_x in enumerate((0.44, 0.72)):
         add_skull(
             "PED_Skull_%02d" % (index + 1),
             center_x,
-            -1.34,
-            top_z + 0.10,
+            -0.58,
+            0.30,
             materials["bone"],
             materials["eye"],
         )
