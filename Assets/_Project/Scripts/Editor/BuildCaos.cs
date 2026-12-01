@@ -57,6 +57,7 @@ namespace Caos.EditorTools
             try
             {
                 EnsureSceneExists();
+                PedestalAssetBuilder.BuildPedestalAssets();
                 RefreshFrontendScenes();
                 ConfigureScenes();
 
