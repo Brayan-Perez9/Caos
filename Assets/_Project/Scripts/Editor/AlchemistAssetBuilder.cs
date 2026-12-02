@@ -354,32 +354,15 @@ namespace Caos.EditorTools
         static AnimationClip BuildIdleClip()
         {
             const int frameRate = 30;
-            const float duration = 6f;
             AnimationClip clip = new AnimationClip { name = "Alquimista_Idle", frameRate = frameRate };
-            AddMuscleCurve(clip, "Spine Front-Back", 0f, 1.5f, 0f, 1f);
-            AddMuscleCurve(clip, "Spine Left-Right", 0f, 0.8f, 1f, 1f);
-            AddMuscleCurve(clip, "Spine Twist Left-Right", 0f, 0.3f, 2f, 1f);
-            AddMuscleCurve(clip, "Chest Front-Back", 0f, 0.9f, 3f, 1f);
-            AddMuscleCurve(clip, "Chest Left-Right", 0f, 0.5f, 4f, 1f);
-            AddMuscleCurve(clip, "Chest Twist Left-Right", 0f, 0.2f, 5f, 1f);
-            AddMuscleCurve(clip, "UpperChest Front-Back", 0f, 1.3f, 6f, 1f);
-            AddMuscleCurve(clip, "UpperChest Left-Right", 0f, 0.7f, 7f, 1f);
-            AddMuscleCurve(clip, "UpperChest Twist Left-Right", 0f, 0.25f, 8f, 1f);
-            AddMuscleCurve(clip, "Neck Nod Down-Up", 0f, 0.5f, 9f, 1f);
-            AddMuscleCurve(clip, "Neck Tilt Left-Right", 0f, 0.2f, 10f, 1f);
-            AddMuscleCurve(clip, "Neck Turn Left-Right", 0f, 0.15f, 11f, 1f);
-            AddMuscleCurve(clip, "Head Nod Down-Up", 0f, 0.7f, 12f, 1f);
-            AddMuscleCurve(clip, "Head Tilt Left-Right", 0f, 0.25f, 13f, 1f);
-            AddMuscleCurve(clip, "Head Turn Left-Right", 0f, 0.3f, 14f, 1f);
-            AddMuscleCurve(clip, "Left Arm Down-Up", -6f, 5f, 15f, 2f);
-            AddMuscleCurve(clip, "Right Arm Down-Up", -6f, 5f, 16f, 2f);
-            AddMuscleCurve(clip, "Left Arm Front-Back", -5f, 4f, 17f, 2f);
-            AddMuscleCurve(clip, "Right Arm Front-Back", -5f, 4f, 18f, 2f);
-            AddMuscleCurve(clip, "Left Arm Twist In-Out", 0f, 2f, 19f, 2f);
-            AddMuscleCurve(clip, "Right Arm Twist In-Out", 0f, 2f, 20f, 2f);
-            AddMuscleCurve(clip, "Left Forearm Stretch", -12f, 3f, 21f, 2f);
-            AddMuscleCurve(clip, "Right Forearm Stretch", -12f, 3f, 22f, 2f);
-
+            // Respiración sutil en pecho/columna + mínimo balanceo de cabeza.
+            // Los brazos y piernas se quedan QUIETOS (sin curvas => pose de reposo,
+            // no se mueven "para todos lados"). Ciclo de 6 s, loop.
+            AddMuscleCurve(clip, "Chest Front-Back", 0f, 0.8f, 0f, 1f / 3f);
+            AddMuscleCurve(clip, "UpperChest Front-Back", 0f, 0.5f, 0f, 1f / 3f);
+            AddMuscleCurve(clip, "Spine Front-Back", 0f, 0.4f, 0f, 1f / 3f);
+            AddMuscleCurve(clip, "Spine Left-Right", 0f, 0.12f, 1.5f, 1f / 6f);
+            AddMuscleCurve(clip, "Head Nod Down-Up", 0f, 0.15f, 2f, 1f / 6f);
             return clip;
         }
 

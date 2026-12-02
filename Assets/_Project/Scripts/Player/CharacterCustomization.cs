@@ -120,6 +120,7 @@ namespace Caos.Player
         // dobla para que la malla lisa no se parta.
         bool _rigidArms;
         Transform _gunRoot;
+        bool _alchemistMode;
         readonly Transform[] _weaponVariants = new Transform[4];
         ArenaWeaponKind _weaponKind = ArenaWeaponKind.Pistola;
         bool _weaponVisible;
@@ -344,6 +345,114 @@ namespace Caos.Player
             AnimateLimbs(dt, speed, verticalSpeed, grounded);
             AnimateSoftParts(dt, acceleration, speed);
             ApplyRollPose();
+        }
+
+        Animator _alchemistAnimator;
+        Transform[] _alchemistBones;
+        Quaternion[] _alchemistBaseRot;
+        bool _alchemistRigReady;
+        float _alchemistWalkBlend;
+
+        // Movimiento propio del Alquimista (rig Humanoid) en mazmorra/arena:
+        // piernas al caminar y brazos al disparar, sobre su propio esqueleto.
+        void LateUpdate()
+        {
+            if (!_alchemistMode) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (dt <= 0f) return;
+
+            float speed = 0f, verticalSpeed = 0f;
+            bool grounded = true;
+            if (_controller != null)
+            {
+                speed = _controller.HorizontalSpeed;
+                verticalSpeed = _controller.Velocity.y;
+                grounded = _controller.IsGrounded;
+            }
+
+            if (_alchemistAnimator == null)
+            {
+                Transform champ = FindChildDeep(transform, "Alquimista_Champion");
+                _alchemistAnimator = champ != null ? champ.GetComponentInChildren<Animator>(true) : null;
+            }
+            if (_alchemistAnimator == null) return;
+
+            if (!_alchemistRigReady) CaptureAlchemistRig();
+
+            if (grounded && speed > 0.15f)
+                _gaitPhase = (_gaitPhase + speed * 3f * dt) % (Mathf.PI * 2f);
+            _alchemistWalkBlend = Mathf.MoveTowards(_alchemistWalkBlend,
+                grounded ? Mathf.Clamp01(speed / 2f) : 0f, dt * 4f);
+
+            float walk = _alchemistWalkBlend;
+            float fire = Mathf.Clamp01(_fireHold * 1.8f + _fireRecoil * 0.55f + _meleeSwing * 0.8f);
+            float hold = Mathf.Clamp01(Mathf.Max(fire, _weaponVisible ? 0.62f : 0f));
+
+            // piernas (cadera + rodilla + pie) por fase de marcha
+            ApplyLeg(0, -1f, walk, 1f, _gaitPhase);
+            ApplyLeg(3, 1f, walk, 1f, _gaitPhase + Mathf.PI);
+            // brazos: disparo adelanta hombros/codos; caminar balancea
+            ApplyArm(6, -1f, walk, hold, _gaitPhase + Mathf.PI, true);
+            ApplyArm(7, 1f, walk, hold, _gaitPhase, false);
+        }
+
+        void CaptureAlchemistRig()
+        {
+            _alchemistBones = new Transform[10];
+            _alchemistBaseRot = new Quaternion[10];
+            var a = _alchemistAnimator;
+            _alchemistBones[0] = a.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            _alchemistBones[1] = a.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            _alchemistBones[2] = a.GetBoneTransform(HumanBodyBones.LeftFoot);
+            _alchemistBones[3] = a.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            _alchemistBones[4] = a.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            _alchemistBones[5] = a.GetBoneTransform(HumanBodyBones.RightFoot);
+            _alchemistBones[6] = a.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            _alchemistBones[7] = a.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            _alchemistBones[8] = a.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            _alchemistBones[9] = a.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            for (int i = 0; i < _alchemistBones.Length; i++)
+                _alchemistBaseRot[i] = _alchemistBones[i] != null ? _alchemistBones[i].localRotation : Quaternion.identity;
+            _alchemistRigReady = true;
+        }
+
+        void ApplyLeg(int baseIdx, float side, float walk, float air, float phase)
+        {
+            Transform hip = _alchemistBones[baseIdx];
+            Transform knee = _alchemistBones[baseIdx + 1];
+            Transform foot = _alchemistBones[baseIdx + 2];
+            if (hip == null) return;
+
+            float swing = Mathf.Sin(phase) * 28f * walk;
+            float kneeWalk = Mathf.Max(0f, Mathf.Sin(phase + 0.7f)) * 45f * walk;
+            float idleFlex = 4f * (1f - walk) * (1f - air);
+            float hipAngle = swing + idleFlex * 0.5f;
+            float kneeAngle = kneeWalk + idleFlex;
+            float footAngle = -hipAngle - kneeAngle * 0.75f;
+
+            hip.localRotation = _alchemistBaseRot[baseIdx] * Quaternion.Euler(hipAngle, 0f, 0f);
+            if (knee != null) knee.localRotation = _alchemistBaseRot[baseIdx + 1] * Quaternion.Euler(kneeAngle, 0f, 0f);
+            if (foot != null) foot.localRotation = _alchemistBaseRot[baseIdx + 2] * Quaternion.Euler(footAngle, 0f, 0f);
+        }
+
+        void ApplyArm(int armIdx, float side, float walk, float hold, float phase, bool left)
+        {
+            Transform shoulder = _alchemistBones[armIdx];
+            if (shoulder == null) return;
+
+            float swing = Mathf.Sin(phase) * 10f * walk * (1f - hold);
+            float raise = -35f * hold; // brazo hacia adelanta al disparar
+            float z = side * (4f * hold);
+            shoulder.localRotation = _alchemistBaseRot[armIdx]
+                * Quaternion.Euler(raise + swing, 0f, z);
+
+            int foreIdx = left ? 8 : 9;
+            Transform forearm = _alchemistBones[foreIdx];
+            if (forearm != null)
+            {
+                float elbow = Mathf.Lerp(6f, 22f, hold) + 4f * Mathf.Max(0f, Mathf.Sin(phase)) * walk * (1f - hold);
+                forearm.localRotation = _alchemistBaseRot[foreIdx] * Quaternion.Euler(elbow, 0f, 0f);
+            }
         }
 
         /// <summary>
@@ -936,6 +1045,7 @@ namespace Caos.Player
 
         void ApplyColor()
         {
+            if (_alchemistMode) return;
             // El pelaje y la panza son fijos; el color elegido por el jugador
             // queda en detalles como el emblema del casco (accent).
             ApplyColorTo(_bodyMaterials, EffectiveBodyColor);
@@ -965,6 +1075,11 @@ namespace Caos.Player
             _bodyTransform = transform.Find("Body");
             _headTransform = transform.Find("Head");
 
+            // Si hay un personaje riggeado (Alquimista) como hijo, no se
+            // construye ni anima el campeón procedural (Capi Pachón).
+            _alchemistMode = FindChildDeep(transform, "WeaponSocket_RightHand") != null
+                || transform.Find("Alquimista_Champion") != null;
+
             if (_headTransform != null)
             {
                 _headBaseScale = _headTransform.localScale;
@@ -988,6 +1103,7 @@ namespace Caos.Player
         /// </summary>
         void ApplyBodyShape()
         {
+            if (_alchemistMode) return;
             if (_costumeIndex == 0)
             {
                 ApplyStandardBodyShape();
@@ -1917,6 +2033,14 @@ namespace Caos.Player
 
         // En edición no hay frames que procesen Destroy diferido: sin esto, una
         // vista previa que reconstruye el atuendo deja el casco anterior encima.
+        static Transform FindChildDeep(Transform root, string name)
+        {
+            if (root == null) return null;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
         static void DestroyOutfitObject(UnityEngine.Object obj)
         {
             if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
@@ -1936,6 +2060,20 @@ namespace Caos.Player
         void RebuildOutfit()
         {
             if (_outfitRoot != null) ClearOutfit();
+
+            // Con un personaje riggeado (Alquimista) no se construye el campeón
+            // procedural; solo se deja el arma (WeaponGrip) en su WeaponSocket.
+            if (_alchemistMode)
+            {
+                _outfitRoot = new GameObject("Outfit").transform;
+                _outfitRoot.SetParent(transform, false);
+                Transform socket = FindChildDeep(transform, "WeaponSocket_RightHand");
+                Transform grip = new GameObject("WeaponGrip").transform;
+                grip.SetParent(socket != null ? socket : _outfitRoot, false);
+                _gunRoot = grip;
+                return;
+            }
+
             ApplyBodyShape();
 
             _outfitRoot = new GameObject("Outfit").transform;
