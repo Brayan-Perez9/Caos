@@ -58,7 +58,9 @@ namespace Caos.EditorTools
             {
                 EnsureSceneExists();
                 PedestalAssetBuilder.BuildPedestalAssets();
+                AlchemistAssetBuilder.BuildAlchemistAssets();
                 RefreshFrontendScenes();
+                RefreshNetworkScenes();
                 ConfigureScenes();
 
                 var options = new BuildPlayerOptions

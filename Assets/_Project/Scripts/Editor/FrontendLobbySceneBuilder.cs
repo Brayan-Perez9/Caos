@@ -36,15 +36,15 @@ namespace Caos.EditorTools
             pedestal.position = new Vector3(0f, 0.225f, 0f);
             pedestal.localScale = new Vector3(1.7f, 0.225f, 1.7f);
 
-            MenuSceneBuilder.CreatePreviewCharacter(root.transform);
-            var preview = GameObject.Find("PreviewCharacter");
-            if (preview != null)
-            {
-                preview.transform.position = new Vector3(
-                    0f, CaosPedestalGlow.StageTopY, 0f);
-            }
+            // El campeón del lobby es el Alquimista con sus runas y fuego.
+            AlchemistAssetBuilder.CreateLobbyCharacter(root.transform, pedestal);
 
             PedestalSceneBuilder.Build(root.transform, pedestal);
+
+            // El pedestal del lobby es únicamente el modelo final entregado
+            // (Pedestal_Final); el cilindro de apoyo generado por BuildStage se
+            // descarta para que no quede ninguno fuera del modelo.
+            if (pedestal != null) Object.DestroyImmediate(pedestal.gameObject);
 
             var cameraObject = new GameObject("PortraitCamera");
             cameraObject.transform.SetParent(root.transform, false);
