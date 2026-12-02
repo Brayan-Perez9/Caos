@@ -137,6 +137,29 @@ namespace Caos.EditorTools
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one * scale;
+
+            // Re-normalizar escalado: pies locales a 0 para que renderedMin == local 0.
+            Renderer[] rends = visual.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length > 0)
+            {
+                Bounds b = rends[0].bounds; bool first = true;
+                foreach (Renderer r in rends) { if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds); }
+                Transform modelRoot = null;
+                foreach (Renderer r in rends)
+                {
+                    Transform t = r.transform;
+                    while (t.parent != null && t.parent != visual.transform) t = t.parent;
+                    if (t != visual.transform) modelRoot = t;
+                }
+                if (modelRoot != null)
+                {
+                    float sy = visual.transform.localScale.y != 0f ? visual.transform.localScale.y : 1f;
+                    modelRoot.localPosition = new Vector3(
+                        modelRoot.localPosition.x,
+                        modelRoot.localPosition.y - (b.min.y - visual.transform.position.y) / sy,
+                        modelRoot.localPosition.z);
+                }
+            }
             return visual;
         }
 

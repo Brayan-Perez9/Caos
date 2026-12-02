@@ -342,6 +342,10 @@ namespace Caos.Player
             _meleeSwing = Mathf.MoveTowards(_meleeSwing, 0f, dt * 2.6f);
             _reloadBlend = Mathf.MoveTowards(_reloadBlend, 0f, dt * 1.35f);
 
+            // Con un personaje riggeado (Alquimista) NO se anima el campeón
+            // procedural: nada toca huesos ni raíz; pose normal quieta.
+            if (_alchemistMode) return;
+
             AnimateLimbs(dt, speed, verticalSpeed, grounded);
             AnimateSoftParts(dt, acceleration, speed);
             ApplyRollPose();
@@ -353,47 +357,9 @@ namespace Caos.Player
         bool _alchemistRigReady;
         float _alchemistWalkBlend;
 
-        // Movimiento propio del Alquimista (rig Humanoid) en mazmorra/arena:
-        // piernas al caminar y brazos al disparar, sobre su propio esqueleto.
+        // Sin animación propio en el modo Alquimista: pose normal quieta.
         void LateUpdate()
         {
-            if (!_alchemistMode) return;
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            if (dt <= 0f) return;
-
-            float speed = 0f, verticalSpeed = 0f;
-            bool grounded = true;
-            if (_controller != null)
-            {
-                speed = _controller.HorizontalSpeed;
-                verticalSpeed = _controller.Velocity.y;
-                grounded = _controller.IsGrounded;
-            }
-
-            if (_alchemistAnimator == null)
-            {
-                Transform champ = FindChildDeep(transform, "Alquimista_Champion");
-                _alchemistAnimator = champ != null ? champ.GetComponentInChildren<Animator>(true) : null;
-            }
-            if (_alchemistAnimator == null) return;
-
-            if (!_alchemistRigReady) CaptureAlchemistRig();
-
-            if (grounded && speed > 0.15f)
-                _gaitPhase = (_gaitPhase + speed * 3f * dt) % (Mathf.PI * 2f);
-            _alchemistWalkBlend = Mathf.MoveTowards(_alchemistWalkBlend,
-                grounded ? Mathf.Clamp01(speed / 2f) : 0f, dt * 4f);
-
-            float walk = _alchemistWalkBlend;
-            float fire = Mathf.Clamp01(_fireHold * 1.8f + _fireRecoil * 0.55f + _meleeSwing * 0.8f);
-            float hold = Mathf.Clamp01(Mathf.Max(fire, _weaponVisible ? 0.62f : 0f));
-
-            // piernas (cadera + rodilla + pie) por fase de marcha
-            ApplyLeg(0, -1f, walk, 1f, _gaitPhase);
-            ApplyLeg(3, 1f, walk, 1f, _gaitPhase + Mathf.PI);
-            // brazos: disparo adelanta hombros/codos; caminar balancea
-            ApplyArm(6, -1f, walk, hold, _gaitPhase + Mathf.PI, true);
-            ApplyArm(7, 1f, walk, hold, _gaitPhase, false);
         }
 
         void CaptureAlchemistRig()
