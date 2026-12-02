@@ -9,7 +9,7 @@ namespace Caos.UI
     public class CaosPedestalGlow : MonoBehaviour
     {
         /// <summary>Altura de la cara superior del basamento del lobby.</summary>
-        public const float StageTopY = 0.55f;
+        public const float StageTopY = 0.234f;
 
         /// <summary>Velocidad del pulso, en ciclos por segundo aproximados.</summary>
         public float PulseSpeed = 1.1f;

@@ -30,7 +30,7 @@ namespace Caos.EditorTools
         const string ControllerPath = "Assets/_Project/Animations/Alquimista_Animator.controller";
         const string PrefabPath = "Assets/_Project/Prefabs/Alquimista_Final.prefab";
 
-        const float StageTopY = 0.55f;
+        const float StageTopY = 0.234f;
         const float CharacterScale = 1.5f;
         const float EmissionIntensity = 2.0f;
         const float EmissionBase = 0.30f;

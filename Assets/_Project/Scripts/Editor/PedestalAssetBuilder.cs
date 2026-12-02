@@ -471,7 +471,7 @@ namespace Caos.EditorTools
 
             Vector3 modelPosition = new Vector3(
                 -bounds.center.x,
-                PlinthTop - bounds.min.y,
+                -bounds.min.y,
                 -bounds.center.z);
             model.transform.localPosition = modelPosition;
 
@@ -495,8 +495,9 @@ namespace Caos.EditorTools
                 collider.convex = false;
             }
 
-            BuildPlinth(root.transform, plinthMaterial);
-            BuildSeam(root.transform, seamMaterial);
+            // Sin plataforma inferior: el modelo se apoya en el suelo y no se
+            // genera malla separada (Plinth/PlinthSeam). La plataforma inferior
+            // se retira porque es otra malla que no pertenece al pedestal.
 
             RunePulse pulse = root.AddComponent<RunePulse>();
             pulse.Configure(renderers[0], RuneEmission);
@@ -515,7 +516,7 @@ namespace Caos.EditorTools
             PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
             UnityEngine.Object.DestroyImmediate(root);
 
-            float topY = PlinthTop + ModelCenterTop * scale;
+            float topY = ModelCenterTop * scale;
             Debug.Log("[Caos] Pedestal normalizado: escala=" + scale.ToString("F3") +
                 " bounds=" + bounds.size.ToString("F3") +
                 " tapa=" + topY.ToString("F3") +
