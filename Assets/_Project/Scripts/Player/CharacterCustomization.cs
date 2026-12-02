@@ -925,6 +925,8 @@ namespace Caos.Player
             {
                 var shared = renderer.sharedMaterial;
                 if (shared == null || shared.name.Contains("Eye")) continue;
+                // No re-colorear el PBR propio del Alquimista (personaje principal).
+                if (shared.name.Contains("Alquimista_Surface")) continue;
 
                 materials.Add(renderer.material); // instancia: no toca el asset
             }

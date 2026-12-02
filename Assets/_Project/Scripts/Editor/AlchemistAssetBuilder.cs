@@ -106,6 +106,26 @@ namespace Caos.EditorTools
             return instance;
         }
 
+        /// <summary>
+        /// Añade el Alquimista como personaje principal jugable bajo el jugador
+        /// (rig Humanoid + Animator Idle + PBR + WeaponSocket_RightHand).
+        /// Se usa tanto en la arena como en la mazmorra.
+        /// </summary>
+        public static GameObject AddAlchemistVisual(GameObject player, string name = "Alquimista_Champion")
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            if (prefab == null)
+                throw new System.InvalidOperationException("No se encontró el prefab del Alquimista: " + PrefabPath);
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            visual.name = name;
+            visual.transform.SetParent(player.transform, false);
+            visual.transform.localPosition = Vector3.zero;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale = Vector3.one;
+            return visual;
+        }
+
         static void EnsureFolders()
         {
             EnsureFolder("Assets/_Project", "Materials");

@@ -537,15 +537,9 @@ namespace Caos.EditorTools
             controller.stepOffset = 0.35f;
             controller.skinWidth = 0.08f;
 
-            // El personaje que se juega en la arena es el Alquimista: se instancia
+            // El personaje principal jugable es el Alquimista: se instancia
             // su prefab (rig Humanoid + Animator Idle + material PBR + WeaponSocket).
-            GameObject alchemistVisual = (GameObject)PrefabUtility.InstantiatePrefab(
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Alquimista_Final.prefab"));
-            alchemistVisual.name = "Alquimista_Champion";
-            alchemistVisual.transform.SetParent(player.transform, false);
-            alchemistVisual.transform.localPosition = Vector3.zero;
-            alchemistVisual.transform.localRotation = Quaternion.identity;
-            alchemistVisual.transform.localScale = Vector3.one;
+            AlchemistAssetBuilder.AddAlchemistVisual(player, "Alquimista_Champion");
 
             var input = player.AddComponent<PlayerInputReader>();
             input.SetActions(AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath));

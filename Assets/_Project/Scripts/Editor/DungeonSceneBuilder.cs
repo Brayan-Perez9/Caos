@@ -100,7 +100,9 @@ namespace Caos.EditorTools
             controller.stepOffset = 0.35f;
             controller.skinWidth = 0.08f;
 
-            SandboxSceneBuilder.CreatePlayerVisual(player.transform);
+            // El personaje principal jugable en la mazmorra es el Alquimista.
+            // Se instancia su prefab (rig Humanoid + Animator + PBR + WeaponSocket).
+            AlchemistAssetBuilder.AddAlchemistVisual(player, "Alquimista_Champion");
 
             var input = player.AddComponent<PlayerInputReader>();
             input.SetActions(AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath));
