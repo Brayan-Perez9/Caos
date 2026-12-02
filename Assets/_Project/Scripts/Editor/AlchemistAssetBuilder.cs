@@ -83,23 +83,37 @@ namespace Caos.EditorTools
             instance.transform.localScale = Vector3.one * CharacterScale;
 
             Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
-            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
-            bool first = true;
+
+            // Encontrar el hijo raíz del modelo.
             Transform modelRoot = null;
-            foreach (Renderer r in renderers)
-            {
-                if (first) { bounds = r.bounds; first = false; }
-                else bounds.Encapsulate(r.bounds);
-            }
             for (int i = 0; i < renderers.Length; i++)
             {
                 Transform t = renderers[i].transform;
                 while (t.parent != null && t.parent != instance.transform) t = t.parent;
                 if (t != instance.transform) modelRoot = t;
             }
-            if (modelRoot != null) modelRoot.localPosition =
-                new Vector3(modelRoot.localPosition.x, -bounds.min.y, modelRoot.localPosition.z);
 
+            // Medir renderizado con la instancia en el origen, escala CharacterScale.
+            instance.transform.position = Vector3.zero;
+            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool first = true;
+            foreach (Renderer r in renderers)
+            {
+                if (first) { bounds = r.bounds; first = false; }
+                else bounds.Encapsulate(r.bounds);
+            }
+
+            // Relativo + escalado: dejar el renderizado con su mínimo Y en instance.y (0).
+            if (modelRoot != null)
+            {
+                float scaleY = instance.transform.localScale.y != 0f ? instance.transform.localScale.y : 1f;
+                modelRoot.localPosition = new Vector3(
+                    modelRoot.localPosition.x,
+                    modelRoot.localPosition.y - bounds.min.y / scaleY,
+                    modelRoot.localPosition.z);
+            }
+
+            // Colocar el campeón sobre la tapa del pedestal (CaosLobbyScreen re-confirma).
             instance.transform.position = new Vector3(
                 anchor.position.x, StageTopY, anchor.position.z);
 
@@ -354,15 +368,9 @@ namespace Caos.EditorTools
         static AnimationClip BuildIdleClip()
         {
             const int frameRate = 30;
+            // Sin respiración ni balanceo: pose de reposo normal, quieto.
+            // Clip sin curvas => el Animator no mueve nada (estado Idle).
             AnimationClip clip = new AnimationClip { name = "Alquimista_Idle", frameRate = frameRate };
-            // Respiración sutil en pecho/columna + mínimo balanceo de cabeza.
-            // Los brazos y piernas se quedan QUIETOS (sin curvas => pose de reposo,
-            // no se mueven "para todos lados"). Ciclo de 6 s, loop.
-            AddMuscleCurve(clip, "Chest Front-Back", 0f, 0.8f, 0f, 1f / 3f);
-            AddMuscleCurve(clip, "UpperChest Front-Back", 0f, 0.5f, 0f, 1f / 3f);
-            AddMuscleCurve(clip, "Spine Front-Back", 0f, 0.4f, 0f, 1f / 3f);
-            AddMuscleCurve(clip, "Spine Left-Right", 0f, 0.12f, 1.5f, 1f / 6f);
-            AddMuscleCurve(clip, "Head Nod Down-Up", 0f, 0.15f, 2f, 1f / 6f);
             return clip;
         }
 
