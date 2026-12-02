@@ -82,40 +82,12 @@ namespace Caos.EditorTools
             instance.transform.rotation = Quaternion.identity;
             instance.transform.localScale = Vector3.one * CharacterScale;
 
-            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
-
-            // Encontrar el hijo raíz del modelo.
-            Transform modelRoot = null;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Transform t = renderers[i].transform;
-                while (t.parent != null && t.parent != instance.transform) t = t.parent;
-                if (t != instance.transform) modelRoot = t;
-            }
-
-            // Medir renderizado con la instancia en el origen, escala CharacterScale.
-            instance.transform.position = Vector3.zero;
-            Bounds bounds = new Bounds(Vector3.zero, Vector3.zero);
-            bool first = true;
-            foreach (Renderer r in renderers)
-            {
-                if (first) { bounds = r.bounds; first = false; }
-                else bounds.Encapsulate(r.bounds);
-            }
-
-            // Relativo + escalado: dejar el renderizado con su mínimo Y en instance.y (0).
-            if (modelRoot != null)
-            {
-                float scaleY = instance.transform.localScale.y != 0f ? instance.transform.localScale.y : 1f;
-                modelRoot.localPosition = new Vector3(
-                    modelRoot.localPosition.x,
-                    modelRoot.localPosition.y - bounds.min.y / scaleY,
-                    modelRoot.localPosition.z);
-            }
-
             // Colocar el campeón sobre la tapa del pedestal (CaosLobbyScreen re-confirma).
             instance.transform.position = new Vector3(
                 anchor.position.x, StageTopY, anchor.position.z);
+
+            // Alinear por la malla riggeada real (no la caja suelta).
+            GroundInstance(instance.transform, CharacterScale, StageTopY);
 
             return instance;
         }
@@ -138,28 +110,8 @@ namespace Caos.EditorTools
             visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one * scale;
 
-            // Re-normalizar escalado: pies locales a 0 para que renderedMin == local 0.
-            Renderer[] rends = visual.GetComponentsInChildren<Renderer>(true);
-            if (rends.Length > 0)
-            {
-                Bounds b = rends[0].bounds; bool first = true;
-                foreach (Renderer r in rends) { if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds); }
-                Transform modelRoot = null;
-                foreach (Renderer r in rends)
-                {
-                    Transform t = r.transform;
-                    while (t.parent != null && t.parent != visual.transform) t = t.parent;
-                    if (t != visual.transform) modelRoot = t;
-                }
-                if (modelRoot != null)
-                {
-                    float sy = visual.transform.localScale.y != 0f ? visual.transform.localScale.y : 1f;
-                    modelRoot.localPosition = new Vector3(
-                        modelRoot.localPosition.x,
-                        modelRoot.localPosition.y - (b.min.y - visual.transform.position.y) / sy,
-                        modelRoot.localPosition.z);
-                }
-            }
+            // Alinear por la malla riggeada real: pies a local 0 (renderedMin == instance.y).
+            GroundInstance(visual.transform, scale, visual.transform.position.y);
             return visual;
         }
 
@@ -170,6 +122,74 @@ namespace Caos.EditorTools
             EnsureFolder("Assets/_Project", "Animations");
             EnsureFolder("Assets/_Project", "Models/Alquimista");
             EnsureFolder(ModelsFolder, "Textures");
+        }
+
+        // Bounds reales de la malla riggeada (no la caja suelta de renderer.bounds):
+        // usa SkinnedMeshRenderer.BakeMesh y transforma a espacio mundo.
+        static Bounds RenderedWorldBounds(Transform root)
+        {
+            Bounds result = new Bounds(Vector3.zero, Vector3.zero); bool first = true;
+            Mesh baked = new Mesh();
+            foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r == null || !r.enabled) continue;
+                Vector3[] verts = null;
+                Matrix4x4 localToWorld = r.transform.localToWorldMatrix;
+
+                if (r is SkinnedMeshRenderer smr)
+                {
+                    baked.Clear();
+                    smr.BakeMesh(baked);
+                    verts = baked.vertices;
+                    localToWorld = r.transform.localToWorldMatrix;
+                }
+                else
+                {
+                    var mf = r.GetComponent<MeshFilter>();
+                    if (mf != null && mf.sharedMesh != null) verts = mf.sharedMesh.vertices;
+                }
+                if (verts == null) continue;
+
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 w = localToWorld.MultiplyPoint3x4(verts[i]);
+                    if (first) { result = new Bounds(w, Vector3.zero); first = false; }
+                    else result.Encapsulate(w);
+                }
+            }
+            UnityEngine.Object.DestroyImmediate(baked);
+            return result;
+        }
+
+        static Transform FindModelRoot(Transform instance)
+        {
+            Renderer[] rends = instance.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer r in rends)
+            {
+                Transform t = r.transform;
+                while (t.parent != null && t.parent != instance) t = t.parent;
+                if (t != instance) return t;
+            }
+            return null;
+        }
+
+        static void GroundInstance(Transform instance, float scale, float targetMinY)
+        {
+            // Reposicionar modelo para que el renderizado real tenga minY == targetMinY.
+            Transform modelRoot = FindModelRoot(instance);
+            if (modelRoot == null) return;
+            float sy = instance.transform.localScale.y != 0f ? instance.transform.localScale.y : 1f;
+
+            Bounds b = RenderedWorldBounds(instance);
+            float renderedMin = b.min.y;
+            float currentMin = modelRoot.position.y; // no usar como referencia; recalcular offset
+            // Corregir en espacio local del modelo: ajustar modelRoot localPosition Y.
+            // renderedMin = instance.y + sy * (modelRoot.localY + childRenderedLocalMin).
+            // Recalcular offset medido: shift = (targetMinY - renderedMin) / sy.
+            modelRoot.localPosition = new Vector3(
+                modelRoot.localPosition.x,
+                modelRoot.localPosition.y + (targetMinY - renderedMin) / sy,
+                modelRoot.localPosition.z);
         }
 
         static void EnsureFolder(string parent, string child)
@@ -470,6 +490,7 @@ namespace Caos.EditorTools
                 skinned.sharedMaterial = CreateSurfaceMaterial();
                 skinned.shadowCastingMode = ShadowCastingMode.On;
                 skinned.receiveShadows = true;
+                skinned.updateWhenOffscreen = true; // no recortar por caja: malla riggeada correcta
                 skinned.lightProbeUsage = LightProbeUsage.BlendProbes;
                 skinned.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
             }

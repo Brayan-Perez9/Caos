@@ -166,6 +166,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -7676612043611361953, guid: d4dbbb7f71a2187458671505d9781657, type: 3}
+      propertyPath: m_UpdateWhenOffscreen
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -7676612043611361953, guid: d4dbbb7f71a2187458671505d9781657, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: a81b345b0d24e724ea960efd6a7dd158, type: 2}
