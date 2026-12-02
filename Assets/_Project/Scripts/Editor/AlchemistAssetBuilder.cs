@@ -125,7 +125,7 @@ namespace Caos.EditorTools
         /// (rig Humanoid + Animator Idle + PBR + WeaponSocket_RightHand).
         /// Se usa tanto en la arena como en la mazmorra.
         /// </summary>
-        public static GameObject AddAlchemistVisual(GameObject player, string name = "Alquimista_Champion")
+        public static GameObject AddAlchemistVisual(GameObject player, string name = "Alquimista_Champion", float scale = CharacterScale)
         {
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             if (prefab == null)
@@ -136,7 +136,7 @@ namespace Caos.EditorTools
             visual.transform.SetParent(player.transform, false);
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale = Vector3.one * CharacterScale;
+            visual.transform.localScale = Vector3.one * scale;
             return visual;
         }
 

@@ -102,7 +102,7 @@ namespace Caos.EditorTools
 
             // El personaje principal jugable en la mazmorra es el Alquimista.
             // Se instancia su prefab (rig Humanoid + Animator + PBR + WeaponSocket).
-            AlchemistAssetBuilder.AddAlchemistVisual(player, "Alquimista_Champion");
+            AlchemistAssetBuilder.AddAlchemistVisual(player, "Alquimista_Champion", 1.9f);
 
             var input = player.AddComponent<PlayerInputReader>();
             input.SetActions(AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath));
@@ -130,7 +130,8 @@ namespace Caos.EditorTools
             PlayerCamera follow = cameraObject.AddComponent<PlayerCamera>();
             follow.SetTarget(player.transform);
             var serialized = new SerializedObject(follow);
-            serialized.FindProperty("distance").floatValue = 20f;
+            serialized.FindProperty("distance").floatValue = 11f;
+            serialized.FindProperty("minDistance").floatValue = 5f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             return movement;
